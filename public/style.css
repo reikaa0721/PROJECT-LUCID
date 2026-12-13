@@ -1,0 +1,63 @@
+@font-face{font-family:CG;src:url(cg.ttf)}
+*{box-sizing:border-box}
+:root{--accent:#ff3729;--edge:4vw;--pos:0;--serif:"Songti SC","Noto Serif CJK SC",serif}
+body{margin:0;background:#111;color:#fff;font:14px Arial,sans-serif;user-select:none;overflow:hidden;touch-action:none}
+canvas,body:after{position:fixed;inset:0;width:100%;height:100%}
+body:after{content:'';pointer-events:none;background:linear-gradient(#05050660,transparent 24%,transparent 68%,#030407ab);z-index:1}
+svg{stroke:currentColor;stroke-width:1.35;fill:none;width:22px;height:22px}
+button{cursor:pointer;color:inherit;border:0;background:none;display:flex;align-items:center;justify-content:center;padding:0;font:inherit;transition:.35s;min-height:42px}
+button:hover{color:var(--accent)}
+header,footer,section{display:flex;align-items:center;justify-content:space-between;position:fixed;left:var(--edge);right:var(--edge);z-index:3;pointer-events:none}
+button{pointer-events:auto}
+header{top:4vh}
+.brand{font:bold 12px Arial;letter-spacing:3px;gap:15px}
+.brand svg{width:46px;height:36px}
+.actions,.nav,.index,i{display:flex;align-items:center}
+.actions{gap:30px}
+#menu svg{width:26px}
+#sound{font-size:12px;letter-spacing:2px;gap:11px}
+#sound:after{content:'';height:16px;width:1px;background:#fff5;margin-left:15px}
+i{height:20px;gap:3px}
+b{width:1.5px;background:currentColor;height:6px}
+b:nth-child(2){height:13px;animation-delay:-.35s!important}b:nth-child(3){height:19px;animation-delay:-.65s!important}b:nth-child(4){height:10px;animation-delay:-.18s!important}
+[aria-pressed=true] b{animation:eq .65s ease infinite alternate;background:var(--accent)}
+@keyframes eq{to{height:3px}}
+main,#enter{position:fixed;left:50%;transform:translate(-50%,-50%);z-index:2;transition:opacity .7s,background .4s}
+main{top:42%;text-align:center;pointer-events:none;text-shadow:0 3px 26px #28010055}
+h1{font:normal min(11vw,18vh)/1 CG;margin:0 -.26em 0 0;letter-spacing:.26em}
+.subtitle{display:flex;align-items:center;justify-content:center;gap:22px;font:normal clamp(15px,1.45vw,26px) var(--serif);letter-spacing:.7em;margin-top:1vh}
+.subtitle:before,.subtitle:after{content:'';height:1px;background:linear-gradient(90deg,transparent,#fff);width:64px}
+.subtitle:after{transform:rotate(180deg);margin-left:-.7em}
+#enter{top:84%;height:54px;border:1px solid #fffd;border-radius:40px;gap:14px;width:194px;font:15px var(--serif);letter-spacing:5px;background:#09070a63;backdrop-filter:blur(10px)}
+#enter:hover,.nav button:hover{color:#171717;background:white}
+#enter svg{width:19px}
+footer,section{bottom:5vh}
+.index{font:16px CG;color:#ffffffac;gap:14px}
+strong{font:29px CG;color:white}
+.track{width:84px;background:#fff5;height:1px}
+.track:before{display:block;content:'';width:33.33%;height:2px;background:var(--accent);transform:translateX(calc(var(--pos)*100%));transition:.6s}
+#name{font:14px var(--serif);letter-spacing:4px;color:white;margin-left:12px}
+.nav{gap:14px}
+.nav button{border:1px solid #ffffff70;border-radius:100%;width:48px;height:48px}
+[hidden],.inside :is(main,footer,#enter,.brand){visibility:hidden;opacity:0;pointer-events:none}
+.inside button.brand,.inside footer button{pointer-events:none}
+section p{position:absolute;left:50%;transform:translateX(-50%);letter-spacing:3px;font:14px var(--serif);white-space:nowrap;text-shadow:0 1px 4px black}
+#back{letter-spacing:3px}
+dialog{border:1px solid #fff4;background:#121214eb;color:white;padding:36px;width:min(90vw,510px)}
+dialog::backdrop{background:#0009;backdrop-filter:blur(12px)}
+h2{font:20px var(--serif);letter-spacing:6px;margin:0 0 28px}
+#close{position:absolute;top:18px;right:18px;width:42px;font:28px CG}
+#list button{width:100%;height:13vh;max-height:112px;justify-content:start;padding-left:7%;margin-top:12px;background-size:cover;background-position:center;font:17px var(--serif);letter-spacing:5px}
+#list button:hover{outline:1px solid white;color:white}
+@media(max-width:700px){
+:root{--edge:6vw}
+.brand{font-size:10px;letter-spacing:2px;gap:8px}.brand svg{width:35px}
+.actions{gap:18px}#sound span,#sound:after{display:none}
+h1{font-size:20vw;letter-spacing:.15em;margin-right:-.15em}
+.subtitle{font-size:14px;gap:12px}.subtitle:after,.subtitle:before{width:40px}
+.index{gap:8px}.track{width:40px}#name{margin-left:4px;font-size:12px;letter-spacing:2px}
+.nav{gap:8px}.nav button{width:42px;height:42px}
+#enter{top:82%;width:166px;height:49px;font-size:14px}
+section p{bottom:45px;font-size:12px}
+}
+@media(max-height:550px){#enter{height:42px;width:155px;top:87%}footer{bottom:3vh}#name{display:none}}

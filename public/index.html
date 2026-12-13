@@ -22,6 +22,12 @@
         PROJECT LUCID
       </button>
       <div class="actions">
+        <button id="tour" aria-pressed="false" title="自动漫游四幕，轻触画面接手">
+          <svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="11" />
+          <path class="play" d="M10 8.5v9l7-4.5Z" fill="currentColor" stroke="none"/>
+          <path class="stop" d="M10 10h6v6h-6Z" fill="currentColor" stroke="none"/></svg>
+          <span>漫游</span>
+        </button>
         <button id="sound" aria-label="音效开关" aria-pressed="false">
           <i><b></b><b></b><b></b><b></b><b></b></i><span>音效</span>
         </button>
@@ -75,6 +81,10 @@
           </svg>
           <span>回响</span>
         </button>
+        <button id="share" aria-label="传梦，生成旋律链接" hidden>
+        <svg viewBox="0 0 24 24"><path d="M2 7l10 7 10-7M2 5h20v14H2Z"/></svg>
+        <span>传梦</span>
+        </button>
         <button id="still" aria-label="留影，保存当前梦境为 PNG 图片">
           <svg viewBox="0 0 24 24">
             <path
@@ -91,6 +101,15 @@
       <button id="close" aria-label="关闭">×</button>
       <h2>梦境目录</h2>
       <div id="list"></div>
+    </dialog>
+    <dialog id="letter" aria-labelledby="letter-title">
+      <button id="seal" aria-label="关闭">×</button>
+      <h2 id="letter-title">一封梦笺</h2>
+      <svg id="chart" aria-hidden="true" viewBox="0 0 400 180"></svg>
+      <p>把链接交给另一个人，鲸会为他重奏你画下的旋律。</p>
+      <input readonly id="link" aria-label="包含轨迹的梦笺链接"/>
+      <button id="copy">复制链接</button>
+      <small>链接只含各幕末次绘制的轨迹和节奏，任何获得链接的人都能重放。</small>
     </dialog>
     <link
       rel="icon"

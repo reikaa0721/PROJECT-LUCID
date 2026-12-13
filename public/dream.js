@@ -1,3 +1,10 @@
+import { passage } from "./passage.js";
+import { water } from "./water.js";
+import { resonance } from "./resonance.js";
+import { lanterns } from "./lanterns.js";
+import { orbit } from "./orbit.js";
+import { flight } from "./flight.js";
+import { voyage, encode, decode } from "./letter.js";
 import { memory } from "./memory.js";
 import { tide, lights } from "./tide.js";
 import { createScore } from "./score.js";
@@ -30,8 +37,15 @@ let W,
   waves = [];
 const { sin, cos, PI, random: r } = Math,
   TAU = PI * 2;
-const fish = shoal(g);
-const phrases = memory(chime),
+const fish=shoal(g), portal=passage(), birds=flight(), lamps=lanterns(), crystals=orbit();
+const tour=$("#tour"), share=$("#share"), letter=$("#letter");
+let music, roaming=false;
+function onNote(p,j) {
+ if(scene===2)lamps.lift(p.x,p.y,animTime);
+ if(scene===0&&j===0)birds.launch(p.x,p.y,animTime);
+}
+
+const phrases = memory(chime,onNote),
   reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const hint = $("section p"),
   echo = $("#echo"),
@@ -42,7 +56,8 @@ let score,
   noticeId,
   animTime = 0;
 function syncEcho() {
-  const hidden = !inside || !phrases.has(scene);
+  share.hidden=!inside||roaming||!phrases.has(3);
+  const hidden = !inside || roaming || !phrases.has(scene);
   if (echo.hidden !== hidden) echo.hidden = hidden;
   if (echo.getAttribute("aria-pressed") !== String(phrases.active)) {
     echo.setAttribute("aria-pressed", phrases.active);
@@ -56,6 +71,31 @@ function notice(msg) {
   clearTimeout(noticeId);
   noticeId = setTimeout(() => (out.style.opacity = 0), 2000);
 }
+share.onclick=()=>{
+ if(down)release(true);
+ const chart=$("#chart");
+ chart.replaceChildren();
+ phrases.paths.forEach((row,i)=>{
+   if(!row)return;
+   const mark=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+   const line=mark("polyline");
+   line.setAttribute("points",row.map(p=>[10+380*p.x,10+160*p.y].join(',')).join(' '));
+   line.setAttribute("stroke",colors[i]);chart.append(line)
+   for(const p of row){
+    const dot=mark('circle');dot.setAttribute('cx',10+380*p.x);dot.setAttribute('cy',10+160*p.y);
+    dot.setAttribute('r',2.1);dot.setAttribute('fill',colors[i]);chart.append(dot)
+   }
+ });
+ $("#link").value=location.origin+location.pathname+encode(phrases.paths);
+ $("#copy").textContent="复制链接";
+ letter.showModal();
+};
+$("#seal").onclick=()=>letter.close();
+$("#link").onclick=e=>e.target.select();
+$("#copy").onclick=async()=>{
+ try {await navigator.clipboard.writeText($("#link").value);$("#copy").textContent="已复制"}
+ catch {$("#link").select();$("#copy").textContent="已选中，请手动复制"}
+};
 echo.onclick = () => {
   if (phrases.active) phrases.stop();
   else phrases.replay(scene, t);
@@ -101,14 +141,14 @@ let ac,
   master,
   enabled = false,
   chosen = false,
-  notes = [],
-  next = 0;
+  notes = [];
 function audio(on) {
   if (!ac) {
     ac = new AudioContext();
     master = ac.createGain();
     master.gain.value = 0;
     master.connect(ac.destination);
+    music = resonance(ac, master);
     score = createScore(ac, master);
     drone = ac.createGain();
     drone.connect(master);
@@ -142,6 +182,7 @@ function audio(on) {
 function tune() {
   if (!ac) return;
   drone.gain.setTargetAtTime(scene === 3 ? 0.29 : 1, ac.currentTime, 0.28);
+  music.scene(enabled ? scene : -1);
   score.setScene(enabled ? scene : -1);
   for (const [o, k] of notes)
     o.frequency.setTargetAtTime(
@@ -153,29 +194,19 @@ function tune() {
 function chime(key, delay = 0, pan = 0, reply = false) {
   if (!enabled) return;
   if (scene === 3) return score.strike(key, pan, reply, delay);
-  const when = ac.currentTime + delay;
-  for (let n of [1, 2, 3.01]) {
-    let o = ac.createOscillator(),
-      a = ac.createGain();
-    o.frequency.value =
-      [293.66, 261.63, 349.23][scene] *
-      [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25][key] *
-      n;
-    a.gain.setValueAtTime(0.00001, when);
-    a.gain.exponentialRampToValueAtTime(
-      (reply ? 0.048 : 0.088) / n,
-      when + 0.035,
-    );
-    a.gain.exponentialRampToValueAtTime(0.00001, when + 4 / n);
-    o.connect(a).connect(master);
-    o.start(when);
-    o.stop(when + 4);
-  }
+  music.strike(key,delay,pan,reply);
 }
-function change(i, initial = false) {
+function change(i, initial = false, auto=false) {
+  const target=(i+worlds.length)%worlds.length, old=scene;
+  if(roaming&&!auto)stopTour();
+  if(!initial&&target!==scene)portal.begin(c,colors[scene],colors[target],down?mx+.5:.5,down?my+.5:.44);
+
+  $("#enter").lastChild.textContent=location.hash==="#voyage"&&target===0?"开始漫游":"进入梦境";
+  birds.clear();lamps.clear();
   if (down) release(false);
   phrases.reset();
-  scene = (i + worlds.length) % worlds.length;
+  scene = target;
+  document.querySelectorAll('#list button').forEach((b,k)=>b.setAttribute('aria-current',k===scene));
   document.body.classList.toggle("leviathan", scene === 3);
   fade = initial ? 0 : 1;
   step = 0;
@@ -188,14 +219,16 @@ function change(i, initial = false) {
   $("strong").textContent = "0" + (scene + 1);
   $("#name").textContent = worlds[scene];
   verse();
-  if (inside && scene === 3) phrases.replay(3, t + 1.45);
+  if (inside) cue();
   syncEcho();
   tune();
+  if(enabled)music.passage(old,scene);
   [0, 3, 5].forEach((k, i) => chime(k, i * 0.26));
 }
 function verse() {
   hint.textContent =
-    scene === 3 ? "划出星座　·　松手聆听回响" : "划动奏鸣　·　长按穿越梦境";
+    roaming ? "自动漫游　·　轻触画面接手" :
+  ["轻触唤鹤　·　划动奏鸣　·　长按穿越","划动牵引碎星　·　长按穿越","划动放飞天灯　·　长按穿越","划出星座　·　松手聆听回响"][scene];
   verseBox.textContent =
     worlds[scene] +
     "　·　" +
@@ -206,12 +239,37 @@ function verse() {
       "你画的星，鲸还记得",
     ][scene];
 }
+function cue(){
+ if (roaming)phrases.replay(scene,t+(scene===3?1.6:2.4),scene===3?[0,1,2]:[scene],voyage);
+ else if(scene===3)phrases.replay(3,t+1.45)
+}
+function stopTour(){
+ if(!roaming)return;
+ roaming=false;
+ tour.setAttribute("aria-pressed",false);
+ tour.querySelector("span").textContent="漫游";
+ tour.title="自动漫游四幕，轻触画面接手";
+ document.body.classList.remove("roaming");
+ phrases.stop();startTime=t;verse();syncEcho();
+}
+tour.onclick=()=>{
+ if(roaming)return stopTour();
+ if(down)release(true);
+ roaming=true;
+ document.body.classList.add("roaming");
+ tour.setAttribute("aria-pressed",true);
+ tour.title="停止自动漫游";
+ tour.querySelector("span").textContent="接手";
+ if(scene!==0)change(0,false,true);
+ enter(true)
+};
 function enter(on) {
+  if(!on)stopTour();
   verse();
   if (down) release(true);
   phrases.reset();
   inside = on;
-  if (on && scene === 3) phrases.replay(3, t + 1.45);
+  if(on)cue();
   syncEcho();
   startTime = t;
   document.body.classList.toggle("inside", on);
@@ -228,7 +286,7 @@ $("#sound").onclick = () => {
   chosen = true;
   audio(!enabled);
 };
-$("#enter").onclick = () => enter(true);
+$("#enter").onclick = () => location.hash==="#voyage" && scene===0 ? tour.click() : enter(true);
 $("#back").onclick = () => enter(false);
 $(".brand").onclick = () => change(0);
 $("#full").hidden = !document.fullscreenEnabled;
@@ -240,6 +298,7 @@ document
   .querySelectorAll(".nav button")
   .forEach((b, i) => (b.onclick = () => change(scene + 2 * i - 1)));
 $("#menu").onclick = () => {
+  stopTour();
   if (down) release(true);
   $("dialog").showModal();
 };
@@ -255,16 +314,23 @@ worlds.forEach((w, i) => {
   };
   $("#list").append(b);
 });
-if (location.hash === "#whale") change(3, true);
-onhashchange = () => change(location.hash === "#whale" ? 3 : 0);
+function route(){
+  const paths=decode(location.hash);
+  if(paths) phrases.paths.splice(0,4,...paths);
+  change(paths||location.hash==="#whale"?3:0,true);
+  if(paths)$("#enter").lastChild.textContent="聆听梦笺";
+  if(location.hash.startsWith("#song=")&&!paths)notice("梦笺不完整，已返回赤月");
+}
+route();onhashchange=route;
 onkeydown = (e) => {
-  if ($("dialog").open) return;
+  if ($("dialog[open]")) return;
   if (e.key === "Escape") enter(false);
   if (e.key === "ArrowLeft") change(scene - 1);
   if (e.key === "ArrowRight") change(scene + 1);
   if (e.code === "Space" && e.target === document.body && !e.repeat && !down) {
     e.preventDefault();
     if (inside) {
+      stopTour();
       down = true;
       charge = 0;
     } else enter(true);
@@ -278,17 +344,20 @@ function pointer(e) {
   my = Math.max(-0.5, Math.min(0.5, e.clientY / H - 0.5));
 }
 onpointermove = (e) => {
-  if (!e.isPrimary) return;
+  if (!e.isPrimary||roaming) return;
   pointer(e);
   if (!down || activePointer !== e.pointerId || !inside) return;
   if (Math.hypot(anchor.x - e.clientX, anchor.y - e.clientY) < 8) return;
   anchor = { x: e.clientX, y: e.clientY };
   charge = 0;
+  if(scene===1) focus=1;
   phrases.extend(mx + 0.5, my + 0.5, t);
 };
 c.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0 || activePointer !== null) return;
+  stopTour();
   pointer(e);
+  if(inside)onNote({x:mx+.5,y:my+.5},0);
   focus = 1;
   waves = waves.slice(-6);
   waves.push({ x: e.clientX, y: e.clientY, time: t });
@@ -387,6 +456,20 @@ function draw(now) {
   last = now;
   t += dt;
   animTime += dt * (reduced.matches ? 0.14 : 1);
+  if(roaming){
+    let age=t-startTime;
+    if(age>=(scene===3?18:12)){
+      if(scene===3)stopTour();
+      else change(scene+1,false,true);
+      age=0;
+    }
+    if(roaming){
+      const point=phrases.lead(t);
+      mx=point?point.x-.5:sin(age*.7+scene)*.17;
+      my=point?point.y-.5:cos(age*.61)*.14;
+      if(point)focus=1;
+    }
+  }
   elapsed += dt;
   frameCount++;
   if (elapsed > 3) {
@@ -405,7 +488,7 @@ function draw(now) {
     if (phrases.active && t - startTime < 5 && scene === 3)
       hint.style.opacity = 0;
     if (
-      scene === 3 &&
+      !roaming && scene === 3 &&
       !phrases.active &&
       t - startTime >= 5 &&
       hint.textContent.startsWith("划出")
@@ -433,17 +516,7 @@ function draw(now) {
   if (charge >= 1) change(scene + 1);
   zoom += ((inside ? 1 : 0) - zoom) * ease * 0.45;
   fade = Math.max(0, fade - dt * 0.82);
-  if (
-    t > next &&
-    enabled &&
-    inside &&
-    scene !== 3 &&
-    !phrases.active &&
-    !phrases.writing
-  ) {
-    chime(Math.floor(r() * 6));
-    next = t + 2 + r() * 3;
-  }
+  if(enabled&&inside&&scene!==3&&!down&&!phrases.active&&!phrases.writing)music.pulse(t);
   const img = images[scene],
     scale =
       (scene ? 1.005 : 1.04) +
@@ -480,34 +553,7 @@ function draw(now) {
       g.fillRect(0, 0, W, T);
     }
     g.drawImage(img, L, T, w, h);
-    let stretch = Math.min(1, ((1 - horizon) * h) / (H - line));
-    for (let j = Math.max(0, line); j < H; j += 2) {
-      let d = ((j - line) * stretch) / h,
-        m =
-          sin(j * 0.69 + t * 2) +
-          sin(1.73 * j - t * 2.2) +
-          sin(j * 0.13 + 2 * t);
-      let force = 0;
-      for (const o of waves) {
-        let delta = j - o.y,
-          age = t - o.time;
-        force +=
-          Math.sin(delta * 0.37 - age * 21) *
-          Math.max(0, 1 - Math.abs(delta) / (age * 85 + 1)) *
-          (2 - age);
-      }
-      g.drawImage(
-        img,
-        0,
-        Math.min(936, 941 * (horizon + d + m * d * 0.006) + force),
-        1672,
-        (2.2 * 941 * stretch) / h,
-        L + m * d * 13,
-        j,
-        w,
-        2.3,
-      );
-    }
+    water(g,img,L,T,w,h,horizon,line,W,H,t,waves,reduced.matches,W*(.5+zoom*x*.42));
     if (scene === 2) {
       g.save();
       for (let [a, b, z, p] of dust) {
@@ -552,9 +598,12 @@ function draw(now) {
     g.restore();
   }
   sky(animTime);
-  if (scene !== 3) fish(W, H, animTime, dt, x, y, zoom, charge, scene, focus);
+  if(scene===1)crystals(g,W,H,animTime,dt,L+w*.5,T+.359*h,.311*h,x,y,focus,charge,zoom,reduced.matches);
+  if(scene===2)lamps.draw(g,W,H,animTime,zoom,x,charge,reduced.matches,line);
+  if(scene===0) birds.draw(g,W,H,animTime,reduced.matches);
+  if (scene === 0) fish(W, H, animTime, dt, x, y, zoom, charge, scene, focus);
   if (inside) {
-    phrases.frame(g, W, H, t, dt);
+    phrases.frame(g, W, H, t, dt, scene);
     syncEcho();
   }
   if (charge > 0.04 && !reduced.matches) {
@@ -577,6 +626,7 @@ function draw(now) {
   }
   waves = waves.filter((o) => t - o.time < 2);
   for (let o of waves) {
+    if(o.y>=line)continue;
     let f = (t - o.time) / 2;
     g.strokeStyle = "rgba(255,255,255," + 0.75 * (1 - f) ** 3 + ")";
     for (let k of [1, 0.8, 0.56]) {
@@ -601,11 +651,7 @@ function draw(now) {
     g.stroke();
     g.lineWidth = 1;
   }
-  if (fade || charge) {
-    const opacity = Math.max(fade ** 2, charge ** 6);
-    g.fillStyle = "rgba(3,8,19," + opacity + ")";
-    g.fillRect(0, 0, W, H);
-  }
+  portal.draw(g,W,H,dt,reduced.matches);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);

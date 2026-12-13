@@ -4,7 +4,7 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 const TAU = 2 * Math.PI;
 const palette = ["#ff9468", "#8bcfff", "#ffd679", "#7bffda"];
 
-export function memory(play) {
+export function memory(play, onNote) {
   const phrases = Array(4).fill(null);
   let pending,
     song,
@@ -31,6 +31,7 @@ export function memory(play) {
     if (pos.t > 8 || pending.length >= 52) return;
     pending.push(pos);
     energy = 1;
+    onNote(pos,pending.length-1);
     play(key(pos), 0, pos.x * 2 - 1, false);
   }
   function end(scene, t, cancel = false) {
@@ -41,10 +42,10 @@ export function memory(play) {
     writing = false;
     pending = null;
   }
-  function replay(scene, t, order = scene === 3 ? [0, 1, 2, 3] : [scene]) {
+  function replay(scene, t, order = scene === 3 ? [0, 1, 2, 3] : [scene], bank = phrases) {
     const queue = order
-      .filter((i) => phrases[i])
-      .map((i) => ({ i, path: phrases[i] }));
+      .filter((i) => bank[i])
+      .map((i) => ({ i, path: bank[i] }));
     if (!queue.length) return false;
     song = { queue, start: t, cursor: 0 };
     return true;
@@ -139,14 +140,15 @@ export function memory(play) {
     }
     g.restore();
   }
-  function frame(g, w, h, t, dt) {
+  function frame(g, w, h, t, dt, scene) {
     energy *= Math.exp(-dt * 2.2);
-    if (writing) illuminate(g, pending, 3, w, h, t - pending.atTime, 0.95);
+    if (writing) illuminate(g, pending, scene, w, h, t - pending.atTime, 0.95);
     if (!song || t < song.start) return;
     const { path, i } = song.queue[0],
       at = t - song.start;
     while (song.cursor < path.length && path[song.cursor].t <= at) {
       const p = path[song.cursor++];
+      onNote(p,song.cursor-1);
       play(key(p), 0, p.x * 2 - 1, true);
       energy = 1;
     }
@@ -161,6 +163,16 @@ export function memory(play) {
     }
   }
   return {
+    paths: phrases,
+    lead(t){
+      if(!song || t<song.start)return;
+      const path=song.queue[0].path, at=t-song.start;
+      const i=path.findIndex(p=>p.t>=at);
+      if(i<0)return;
+      if(i===0)return path[0];
+      const a=path[i-1],b=path[i],u=(at-a.t)/Math.max(.001,b.t-a.t);
+      return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u};
+    },
     begin,
     extend,
     end,

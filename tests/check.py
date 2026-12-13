@@ -11,7 +11,7 @@ with sync_playwright() as pw:
   p.goto(url);p.wait_for_timeout(850)
   p.screenshot(path=f'/tmp/cover{w}.jpg')
   p.tap('.nav button:last-child');assert p.inner_text('#name')=='星辰之隙'
-  p.tap('#menu');p.tap('#list button:last-child');assert p.inner_text('#name')=='浮生之树'
+  p.tap('#menu');p.tap('#list button:last-child');assert p.inner_text('#name')=='鲸落星河'
   p.tap('#sound');assert p.get_attribute('#sound','aria-pressed')=='true'
   p.tap('#enter');p.touchscreen.tap(w*.45,h*.47)
   p.wait_for_timeout(1000);p.screenshot(path=f'/tmp/dream{w}.jpg')

@@ -1,10 +1,13 @@
+import { memory } from "./memory.js";
+import { tide, lights } from "./tide.js";
+import { createScore } from "./score.js";
 import { shoal } from "./shoal.js";
 const $ = (s) => document.querySelector(s),
   c = $("canvas"),
   g = c.getContext("2d", { alpha: false });
-const worlds = ["赤月之海", "星辰之隙", "浮生之树"],
-  colors = ["#ff392d", "#89dfff", "#ffbc53"];
-const images = ["bbbb", "6113", "6cf3"].map((k) => {
+const worlds = ["赤月之海", "星辰之隙", "浮生之树", "鲸落星河"],
+  colors = ["#ff392d", "#89dfff", "#ffbc53", "#68ffe5"];
+const images = ["bbbb", "6113", "6cf3", "aurora"].map((k) => {
   let i = new Image();
   i.src = k + ".webp";
   return i;
@@ -28,12 +31,52 @@ let W,
 const { sin, cos, PI, random: r } = Math,
   TAU = PI * 2;
 const fish = shoal(g);
+const phrases = memory(chime),
+  reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const hint = $("section p"),
+  echo = $("#echo"),
+  verseBox = $("#verse");
+let score,
+  drone,
+  activePointer = null,
+  noticeId,
+  animTime = 0;
+function syncEcho() {
+  const hidden = !inside || !phrases.has(scene);
+  if (echo.hidden !== hidden) echo.hidden = hidden;
+  if (echo.getAttribute("aria-pressed") !== String(phrases.active)) {
+    echo.setAttribute("aria-pressed", phrases.active);
+    echo.querySelector("span").textContent = phrases.active ? "停止" : "回响";
+  }
+}
+function notice(msg) {
+  const out = $("#notice");
+  out.textContent = msg;
+  out.style.opacity = 1;
+  clearTimeout(noticeId);
+  noticeId = setTimeout(() => (out.style.opacity = 0), 2000);
+}
+echo.onclick = () => {
+  if (phrases.active) phrases.stop();
+  else phrases.replay(scene, t);
+  syncEcho();
+};
+$("#still").onclick = () => {
+  const title = worlds[scene];
+  c.toBlob((blob) => {
+    if (!blob) return notice("留影失败，请重试");
+    const a = document.createElement("a");
+    a.download = "LUCID · " + title + ".png";
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    notice("已生成「" + title + "」留影");
+  }, "image/png");
+};
 let pixelBudget = 1650000,
   elapsed = 0,
   frameCount = 0,
   anchor,
-  trail = [],
-  lastNote = -5,
   focus = 0,
   wind,
   filter,
@@ -66,6 +109,9 @@ function audio(on) {
     master = ac.createGain();
     master.gain.value = 0;
     master.connect(ac.destination);
+    score = createScore(ac, master);
+    drone = ac.createGain();
+    drone.connect(master);
     const air = ac.createBufferSource(),
       noise = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate);
     let samples = noise.getChannelData(0);
@@ -82,7 +128,7 @@ function audio(on) {
       let o = ac.createOscillator(),
         a = ac.createGain();
       a.gain.value = 0.09 / k;
-      o.connect(a).connect(master);
+      o.connect(a).connect(drone);
       o.start();
       notes.push([o, k]);
     }
@@ -94,15 +140,19 @@ function audio(on) {
   tune();
 }
 function tune() {
+  if (!ac) return;
+  drone.gain.setTargetAtTime(scene === 3 ? 0.29 : 1, ac.currentTime, 0.28);
+  score.setScene(enabled ? scene : -1);
   for (const [o, k] of notes)
     o.frequency.setTargetAtTime(
-      [73.42, 65.41, 87.31][scene] * k,
+      [73.42, 65.41, 87.31, 73.42][scene] * k,
       ac.currentTime,
       0.6,
     );
 }
-function chime(key, delay = 0) {
+function chime(key, delay = 0, pan = 0, reply = false) {
   if (!enabled) return;
+  if (scene === 3) return score.strike(key, pan, reply, delay);
   const when = ac.currentTime + delay;
   for (let n of [1, 2, 3.01]) {
     let o = ac.createOscillator(),
@@ -112,17 +162,22 @@ function chime(key, delay = 0) {
       [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25][key] *
       n;
     a.gain.setValueAtTime(0.00001, when);
-    a.gain.exponentialRampToValueAtTime(0.088 / n, when + 0.035);
+    a.gain.exponentialRampToValueAtTime(
+      (reply ? 0.048 : 0.088) / n,
+      when + 0.035,
+    );
     a.gain.exponentialRampToValueAtTime(0.00001, when + 4 / n);
     o.connect(a).connect(master);
     o.start(when);
     o.stop(when + 4);
   }
 }
-function change(i) {
-  trail = [];
-  scene = (i + 3) % 3;
-  fade = 1;
+function change(i, initial = false) {
+  if (down) release(false);
+  phrases.reset();
+  scene = (i + worlds.length) % worlds.length;
+  document.body.classList.toggle("leviathan", scene === 3);
+  fade = initial ? 0 : 1;
   step = 0;
   startTime = t;
   charge = 0;
@@ -133,24 +188,39 @@ function change(i) {
   $("strong").textContent = "0" + (scene + 1);
   $("#name").textContent = worlds[scene];
   verse();
+  if (inside && scene === 3) phrases.replay(3, t + 1.45);
+  syncEcho();
   tune();
   [0, 3, 5].forEach((k, i) => chime(k, i * 0.26));
 }
 function verse() {
-  $("#verse").textContent =
+  hint.textContent =
+    scene === 3 ? "划出星座　·　松手聆听回响" : "划动奏鸣　·　长按穿越梦境";
+  verseBox.textContent =
     worlds[scene] +
     "　·　" +
-    ["月落在你的掌心", "星光记得来路", "一粒梦长成了森林"][scene];
+    [
+      "月落在你的掌心",
+      "星光记得来路",
+      "一粒梦长成了森林",
+      "你画的星，鲸还记得",
+    ][scene];
 }
 function enter(on) {
   verse();
+  if (down) release(true);
+  phrases.reset();
   inside = on;
+  if (on && scene === 3) phrases.replay(3, t + 1.45);
+  syncEcho();
   startTime = t;
   document.body.classList.toggle("inside", on);
   $("section").hidden = !on;
   if (on && !chosen) audio(true);
-  if (on) chime(0);
-  else if (!chosen && enabled) audio(false);
+  if (on) {
+    chime(0);
+    document.activeElement.blur();
+  } else if (!chosen && enabled) audio(false);
   down = false;
   charge = 0;
 }
@@ -169,7 +239,10 @@ $("#full").onclick = () =>
 document
   .querySelectorAll(".nav button")
   .forEach((b, i) => (b.onclick = () => change(scene + 2 * i - 1)));
-$("#menu").onclick = () => $("dialog").showModal();
+$("#menu").onclick = () => {
+  if (down) release(true);
+  $("dialog").showModal();
+};
 $("#close").onclick = () => $("dialog").close();
 worlds.forEach((w, i) => {
   let b = document.createElement("button");
@@ -182,43 +255,68 @@ worlds.forEach((w, i) => {
   };
   $("#list").append(b);
 });
+if (location.hash === "#whale") change(3, true);
+onhashchange = () => change(location.hash === "#whale" ? 3 : 0);
 onkeydown = (e) => {
   if ($("dialog").open) return;
   if (e.key === "Escape") enter(false);
   if (e.key === "ArrowLeft") change(scene - 1);
   if (e.key === "ArrowRight") change(scene + 1);
-  if (e.code === "Space" && e.target === document.body && !e.repeat)
-    inside ? (down = true) : enter(true);
-};
-onkeyup = () => {
-  down = false;
-  anchor = null;
-};
-onpointermove = (e) => {
-  mx = e.clientX / W - 0.5;
-  my = e.clientY / H - 0.5;
-  if (!down || !anchor || !inside) return;
-  let d = Math.hypot(anchor.x - e.clientX, anchor.y - e.clientY);
-  if (d < 8) return;
-  anchor = { x: e.clientX, y: e.clientY };
-  charge = 0;
-  trail.push({ ...anchor, time: t });
-  if (t - lastNote > 0.135) {
-    lastNote = t;
-    chime(Math.min(6, Math.max(0, Math.floor((mx + 0.5) * 7))));
+  if (e.code === "Space" && e.target === document.body && !e.repeat && !down) {
+    e.preventDefault();
+    if (inside) {
+      down = true;
+      charge = 0;
+    } else enter(true);
   }
 };
-c.onpointerdown = (e) => {
-  onpointermove(e);
-  down = inside;
+onkeyup = (e) => {
+  if (e.code === "Space" && activePointer === null) release(false);
+};
+function pointer(e) {
+  mx = Math.max(-0.5, Math.min(0.5, e.clientX / W - 0.5));
+  my = Math.max(-0.5, Math.min(0.5, e.clientY / H - 0.5));
+}
+onpointermove = (e) => {
+  if (!e.isPrimary) return;
+  pointer(e);
+  if (!down || activePointer !== e.pointerId || !inside) return;
+  if (Math.hypot(anchor.x - e.clientX, anchor.y - e.clientY) < 8) return;
   anchor = { x: e.clientX, y: e.clientY };
-  c.setPointerCapture(e.pointerId);
+  charge = 0;
+  phrases.extend(mx + 0.5, my + 0.5, t);
+};
+c.onpointerdown = (e) => {
+  if (!e.isPrimary || e.button !== 0 || activePointer !== null) return;
+  pointer(e);
   focus = 1;
   waves = waves.slice(-6);
   waves.push({ x: e.clientX, y: e.clientY, time: t });
-  chime(Math.min(6, Math.max(0, Math.floor((mx + 0.5) * 6.999))));
+  if (inside) {
+    down = true;
+    activePointer = e.pointerId;
+    charge = 0;
+    anchor = { x: e.clientX, y: e.clientY };
+    c.setPointerCapture(e.pointerId);
+    phrases.begin(mx + 0.5, my + 0.5, t);
+  }
+  chime(Math.min(6, Math.floor((mx + 0.5) * 7)), 0, mx * 2);
 };
-onpointerup = onpointercancel = onblur = () => (down = false);
+function release(cancel) {
+  if (!down) return;
+  phrases.end(scene, t, cancel);
+  down = false;
+  anchor = null;
+  activePointer = null;
+  syncEcho();
+}
+onpointerup = (e) => {
+  if (activePointer === e.pointerId) release(false);
+};
+onpointercancel = c.onlostpointercapture = (e) => {
+  if (activePointer === e.pointerId) release(true);
+};
+onblur = () => release(true);
 const vessel = new Path2D(
   "M-57 -12Q-22 -4 17 -7Q41 -8 59 -17L46 -3Q40 2 -31 0Q-46 0 -57 -12 M-7 -7L-5 -18L-6 -30L-3 -37L3 -37L6 -33L8 -19L5 -20L8 -6Z M-4 -37L-3 -42Q-1 -47 3 -42L4 -36Z M-11 -38L0 -45L11 -38Z M6 -23L24 -41L-17 3Z",
 );
@@ -242,8 +340,8 @@ function boat(X, Y, s) {
   g.restore();
 }
 let dust = Array.from({ length: 250 }, () => [r(), r(), r(), r()]);
-function sky() {
-  for (let j = 0; j < 20; j++) {
+function sky(t) {
+  for (let j = 0; j < (scene === 3 ? 0 : 20); j++) {
     let [a, b, z] = dust[j],
       u = ((t * 0.017 + 0.24 + a * 0.23 + (j > 13 ? 0.51 : 0)) % 1.4) - 0.2;
     let X = W * (u + 0.075 * sin(t * 0.15 + z * 4)),
@@ -288,6 +386,7 @@ function draw(now) {
   let dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   t += dt;
+  animTime += dt * (reduced.matches ? 0.14 : 1);
   elapsed += dt;
   frameCount++;
   if (elapsed > 3) {
@@ -302,8 +401,17 @@ function draw(now) {
   y += (my - y) * ease;
   focus = Math.max(0, focus - dt * 0.68);
   if (inside) {
-    $("section p").style.opacity = t - startTime > 8 || down ? 0 : 1;
-    $("#verse").style.opacity = down
+    hint.style.opacity = t - startTime > 8 || down || phrases.active ? 0 : 1;
+    if (phrases.active && t - startTime < 5 && scene === 3)
+      hint.style.opacity = 0;
+    if (
+      scene === 3 &&
+      !phrases.active &&
+      t - startTime >= 5 &&
+      hint.textContent.startsWith("划出")
+    )
+      hint.textContent = "划动奏鸣　·　长按回到赤月";
+    verseBox.style.opacity = down
       ? 0
       : Math.min(1, (t - startTime) * 1.3, Math.max(0, 5 - (t - startTime)));
   }
@@ -321,11 +429,18 @@ function draw(now) {
     if (Math.floor(charge * 7) > step) chime(Math.floor(charge * 7));
     step = Math.floor(charge * 7);
   }
-  charge = Math.max(0, charge + dt * (down ? 0.45 : -0.9));
+  charge = Math.max(0, charge + dt * (down && !phrases.writing ? 0.45 : -1.9));
   if (charge >= 1) change(scene + 1);
   zoom += ((inside ? 1 : 0) - zoom) * ease * 0.45;
   fade = Math.max(0, fade - dt * 0.82);
-  if (t > next && enabled && inside) {
+  if (
+    t > next &&
+    enabled &&
+    inside &&
+    scene !== 3 &&
+    !phrases.active &&
+    !phrases.writing
+  ) {
     chime(Math.floor(r() * 6));
     next = t + 2 + r() * 3;
   }
@@ -333,7 +448,7 @@ function draw(now) {
     scale =
       (scene ? 1.005 : 1.04) +
       zoom * (scene ? 0.025 : 0.09) +
-      charge ** 3 * 0.7 +
+      charge ** 3 * (reduced.matches ? 0 : 0.46) +
       0.006 * sin(t * 0.5);
   let portrait = W / H < 0.85;
   let h =
@@ -341,8 +456,12 @@ function draw(now) {
       (portrait ? 0.79 : Math.min(1.16, Math.max(1, (W / H) * 0.563))) *
       scale,
     w = Math.max(h * 1.777, W * Math.max(1.046, scale));
+  if (scene === 3) {
+    w = W * (1.046 + (scale - 1) * 0.5);
+    h = H * (1.01 + 0.14 * (scale - 1));
+  }
   let L = W * 0.5 - w * 0.5 - x * W * 0.04;
-  let horizon = [0.742, 0.754, 0.77][scene],
+  let horizon = [0.742, 0.754, 0.77, 0.724][scene],
     line =
       H * ((portrait ? 0.66 : 0.704) + 0.044 * zoom + 0.09 * charge) -
       y * 0.024 * H;
@@ -404,6 +523,10 @@ function draw(now) {
       }
       g.restore();
     }
+    if (scene === 3) {
+      lights(g, W, H, animTime, phrases.energy);
+      tide(g, W, H, dt, x, y, zoom, line, phrases.energy, reduced.matches);
+    }
     boat(
       W * (0.5 + zoom * x * 0.42),
       line + H * 0.041,
@@ -428,28 +551,13 @@ function draw(now) {
     }
     g.restore();
   }
-  sky();
-  trail = trail.filter((p) => t - p.time < 3);
-  g.save();
-  let prev;
-  for (let o of trail) {
-    g.globalAlpha = (1 - (t - o.time) / 3) ** 2;
-    g.strokeStyle = "#fff";
-    if (prev && o.time - prev.time < 0.18) {
-      g.beginPath();
-      g.moveTo(prev.x, prev.y);
-      g.lineTo(o.x, o.y);
-      g.stroke();
-    }
-    g.fillStyle = colors[scene];
-    g.beginPath();
-    g.arc(o.x, o.y, 1.8, 0, TAU);
-    g.fill();
-    prev = o;
+  sky(animTime);
+  if (scene !== 3) fish(W, H, animTime, dt, x, y, zoom, charge, scene, focus);
+  if (inside) {
+    phrases.frame(g, W, H, t, dt);
+    syncEcho();
   }
-  g.restore();
-  fish(W, H, t, dt, x, y, zoom, charge, scene, focus);
-  if (charge > 0.04) {
+  if (charge > 0.04 && !reduced.matches) {
     g.save();
     g.globalCompositeOperation = "lighter";
     g.translate(W * (0.5 + x * 0.4), H * (0.46 + y * 0.4));
@@ -485,7 +593,7 @@ function draw(now) {
       g.stroke();
     }
   }
-  if (charge) {
+  if (charge && !phrases.writing) {
     g.strokeStyle = "white";
     g.lineWidth = 2;
     g.beginPath();
@@ -494,8 +602,8 @@ function draw(now) {
     g.lineWidth = 1;
   }
   if (fade || charge) {
-    g.fillStyle =
-      "rgba(255,245,235," + 0.88 * Math.max(fade ** 2, charge ** 7) + ")";
+    const opacity = Math.max(fade ** 2, charge ** 6);
+    g.fillStyle = "rgba(3,8,19," + opacity + ")";
     g.fillRect(0, 0, W, H);
   }
   requestAnimationFrame(draw);

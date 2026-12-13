@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000')
     p.click('#enter')
     p.mouse.move(640,360)
-    for name in ['星辰之隙','浮生之树','赤月之海']:
+    for name in ['星辰之隙','浮生之树','鲸落星河','赤月之海']:
         p.mouse.down()
         p.wait_for_function("n=>document.querySelector('#name').textContent===n",arg=name,timeout=7000)
         p.mouse.up()

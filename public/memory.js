@@ -31,7 +31,7 @@ export function memory(play, onNote) {
     if (pos.t > 8 || pending.length >= 52) return;
     pending.push(pos);
     energy = 1;
-    onNote(pos,pending.length-1);
+    onNote(pos, pending.length - 1);
     play(key(pos), 0, pos.x * 2 - 1, false);
   }
   function end(scene, t, cancel = false) {
@@ -42,7 +42,12 @@ export function memory(play, onNote) {
     writing = false;
     pending = null;
   }
-  function replay(scene, t, order = scene === 3 ? [0, 1, 2, 3] : [scene], bank = phrases) {
+  function replay(
+    scene,
+    t,
+    order = scene === 3 ? [0, 1, 2, 3] : [scene],
+    bank = phrases,
+  ) {
     const queue = order
       .filter((i) => bank[i])
       .map((i) => ({ i, path: bank[i] }));
@@ -148,7 +153,7 @@ export function memory(play, onNote) {
       at = t - song.start;
     while (song.cursor < path.length && path[song.cursor].t <= at) {
       const p = path[song.cursor++];
-      onNote(p,song.cursor-1);
+      onNote(p, song.cursor - 1);
       play(key(p), 0, p.x * 2 - 1, true);
       energy = 1;
     }
@@ -164,14 +169,17 @@ export function memory(play, onNote) {
   }
   return {
     paths: phrases,
-    lead(t){
-      if(!song || t<song.start)return;
-      const path=song.queue[0].path, at=t-song.start;
-      const i=path.findIndex(p=>p.t>=at);
-      if(i<0)return;
-      if(i===0)return path[0];
-      const a=path[i-1],b=path[i],u=(at-a.t)/Math.max(.001,b.t-a.t);
-      return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u};
+    lead(t) {
+      if (!song || t < song.start) return;
+      const path = song.queue[0].path,
+        at = t - song.start;
+      const i = path.findIndex((p) => p.t >= at);
+      if (i < 0) return;
+      if (i === 0) return path[0];
+      const a = path[i - 1],
+        b = path[i],
+        u = (at - a.t) / Math.max(0.001, b.t - a.t);
+      return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
     },
     begin,
     extend,

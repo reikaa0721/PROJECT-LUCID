@@ -809,3 +809,37 @@ section > button,
     font-size: 11px;
   }
 }
+header,
+footer,
+section {
+  left: max(var(--edge), calc(env(safe-area-inset-left) + 10px));
+  right: max(var(--edge), calc(env(safe-area-inset-right) + 10px));
+}
+button:active {
+  scale: 0.94;
+  transition-duration: 0.09s;
+}
+button:focus-visible {
+  outline: 1px solid #ffffdc;
+  outline-offset: 4px;
+}
+.actions,
+#back,
+#tools {
+  transition: opacity 0.48s;
+}
+.roaming.quiet :is(.actions, #tools, #back) {
+  opacity: 0;
+  pointer-events: none;
+}
+.roaming.quiet :is(.actions, #tools) button {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active {
+    scale: 1;
+  }
+  * {
+    transition-duration: 0.01s !important;
+  }
+}

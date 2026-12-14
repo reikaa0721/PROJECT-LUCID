@@ -20,17 +20,18 @@ function paint(g, col, d) {
   g.fillStyle = col;
   g.fill(d);
 }
-function wing(g, beat, far, roll) {
+function wing(g, beat, far, roll, glide) {
   const side = far ? -1 : 1;
-  const angle = 0.85 * sin(beat) + 0.22;
-  const tip = 0.92 * sin(beat - 0.72) + 0.12;
+  const stroke = 1 - glide * 0.91;
+  const angle = 0.86 * sin(beat) * stroke + 0.22 - 0.21 * glide;
+  const tip = 0.99 * sin(beat - 0.82) * stroke + 0.12 + glide * 0.06;
   // Project each bone independently so a banking bird retains wingspan.
   function drop(a) {
     return -sin(a) * 0.85 + side * cos(a) * roll;
   }
   const x = 10 - 12 * side * cos(angle),
     y = drop(angle) * 54;
-  const end = x - 16 - 19 * side * cos(tip) - 9 * cos(beat),
+  const end = x - 16 - 19 * side * cos(tip) - 9 * cos(beat) * stroke,
     v = y + drop(tip) * 59;
   const shade = far ? "#aba8ac" : "#f9f2e4",
     silk = far ? "#d9d5d1" : "#fffef2";
@@ -49,7 +50,10 @@ function wing(g, beat, far, roll) {
       bx = x - 3 - a * 29,
       by = y * (1 - 0.38 * a),
       tx = end - 32 * sin(2.1 * a),
-      ty = v * (1 - 0.43 * a) + 5 * side * sin(PI * a);
+      ty =
+        v * (1 - 0.43 * a) +
+        5 * side * sin(PI * a) +
+        (3 + 6 * a) * sin(beat - 0.78 - a * 0.64) * stroke;
     g.beginPath();
     g.moveTo(bx + 5, by);
     g.quadraticCurveTo((bx + tx) * 0.5 + 6, (by + ty) * 0.5, tx, ty);
@@ -71,7 +75,12 @@ function wing(g, beat, far, roll) {
   }
   g.lineTo(-24, 1);
   g.closePath();
-  g.fillStyle = shade;
+  const cover = g.createLinearGradient(8, -4, x - 18, y * 0.78 + v * 0.22);
+  cover.addColorStop(0, far ? "#6c616c" : "#bea6a0");
+  cover.addColorStop(0.46, shade);
+  cover.addColorStop(0.83, silk);
+  cover.addColorStop(1, far ? "#887887" : "#cfbdbe");
+  g.fillStyle = cover;
   g.fill();
   g.beginPath();
   g.moveTo(15, -4);
@@ -95,12 +104,12 @@ function wing(g, beat, far, roll) {
     g.stroke();
   }
 }
-function bird(g, X, Y, s, dir, beat, bank, angle) {
+function bird(g, X, Y, s, dir, beat, bank, angle, glide) {
   g.save();
   g.translate(X, Y);
   g.scale(s * dir, s);
   g.rotate(angle);
-  wing(g, beat, true, bank);
+  wing(g, beat, true, bank, glide);
   paint(g, "#19171b", legs);
   paint(g, "#fff9f1", body);
   paint(g, "#222028", tail);
@@ -109,7 +118,7 @@ function bird(g, X, Y, s, dir, beat, bank, angle) {
   paint(g, "#bc8856", bill);
   g.fillStyle = "#fff";
   g.fillRect(62, -9.5, 1.9, 1.9);
-  wing(g, beat, false, bank);
+  wing(g, beat, false, bank, glide);
   g.restore();
 }
 export function flight() {
@@ -136,7 +145,8 @@ export function flight() {
         (y +
           (0.37 - y) * (1 - exp(-6 * u)) -
           0.12 * sin(2 * a) +
-          0.107 * k * sin(a));
+          0.092 * (k === 2 ? -1 : k) * sin(a) +
+          0.012 * sin(11 * u + k));
       const scale =
         min(w / 775, h / 640) *
         (0.11 + (wide ? 1.82 : 1.4) * sin(a * 0.9) ** 1.5) *
@@ -147,17 +157,23 @@ export function flight() {
       if (k === 0)
         for (let j = 0; j < 2; j++) {
           g.lineWidth = (j ? 1 : 2.5) * scale;
-          const l = 218 * dir * scale;
+          const l = 259 * dir * scale;
           const grad = g.createLinearGradient(X, Y, X - l, Y);
           grad.addColorStop(0, "#ff231b");
           grad.addColorStop(1, "#de231800");
           g.strokeStyle = grad;
           g.beginPath();
-          for (let i = 0; i <= 32; i++) {
-            let p = i / 32;
+          for (let i = 0; i <= 48; i++) {
+            let p = i / 48;
             g.lineTo(
               X - l * (0.15 + 0.85 * p),
-              Y + p * scale * (43 * sin(t * 4 - p * 4 + 0.5 * j) + 22 * j),
+              Y +
+                scale *
+                  (6 * cos(2 * a) +
+                    p *
+                      (39 * sin(t * 3.8 - p * 6 + 0.32 * j) +
+                        12 * sin(t * 5 - p * 10) +
+                        22 * j)),
             );
           }
           g.stroke();
@@ -171,6 +187,7 @@ export function flight() {
         7.4 * t + k * 1.32 + 0.65 * sin(12 * u),
         bank,
         -0.31 * cos(2 * a) - 0.32 * exp(-u * 8),
+        exp(-((u - 0.48 - k * 0.048) ** 4) * 530),
       );
       g.restore();
     }

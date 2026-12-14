@@ -48,7 +48,12 @@ export function shoal(ctx) {
         let u = j / 24,
           nx = -dy / len,
           ny = dx / len;
-        let wave = 0.004 * s * sin(t * 6 + fish.phase - u * 6) * u;
+        let wave =
+          0.0055 *
+          s *
+          sin(t * (5 + i * 0.18) + fish.phase - u * 5) *
+          u *
+          Math.min(1, dt * 50);
         p.x = prev.x + ((dx / len) * s) / 24 + nx * wave;
         p.y = prev.y + ((dy / len) * s) / 24 + ny * wave;
         let breadth =
@@ -88,6 +93,24 @@ export function shoal(ctx) {
         ctx.moveTo(...edge[14]);
         for (let j = 15; j < 45; j++) ctx.lineTo(...edge[j]);
         ctx.stroke();
+      }
+      if (s > 31) {
+        // Split caudal filaments and a line of scales following the lateral nerve.
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 0.65;
+        ctx.beginPath();
+        for (let n = 1; n < 35; n++) ctx.lineTo(path[n].x, path[n].y);
+        for (const edge of [left, right]) {
+          ctx.moveTo(...edge[20]);
+          ctx.quadraticCurveTo(...edge[25], ...edge[36]);
+        }
+        ctx.stroke();
+        ctx.fillStyle = "#fff2c0";
+        for (let n = 3; n <= 17; n += 3) {
+          const p = path[n],
+            a = left[n - 1];
+          ctx.fillRect((a[0] + p.x) * 0.5, (a[1] + p.y) * 0.5, 1.1, 0.85);
+        }
       }
       const glow = ctx.createRadialGradient(
         head.x,

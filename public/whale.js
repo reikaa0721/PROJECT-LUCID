@@ -1,7 +1,7 @@
 // A broadside humpback, with a moving tail stock, independently pitched
 // flukes and paired pectorals. All skin and lighting are drawn locally.
 const { sin, cos, PI, sqrt, floor } = Math;
-let skin, fin, fluke, sparks, glow;
+let skin, fin, fluke, sparks, glow, aura;
 function randomSource() {
   let seed = 10889;
   return () =>
@@ -334,7 +334,15 @@ function* build() {
   g.restore();
   line(g, lobe, "#b5fdffb8", 1.4);
   fluke = g.canvas;
-  sparks = Array.from({ length: 380 }, () => [r(), r(), r(), r()]);
+  // Bake overlapping halos at low spatial frequency, leaving the bright
+  // travelling light, flukes and skin in the animated pass.
+  const halo = sheet(360, 160, 1);
+  halo.scale(0.25, 0.25);
+  halo.translate(150, 195);
+  for (let i = 0; i < 5; i++)
+    light(halo, 160 + 177 * i, 115 - 6 * i, 275, 0.26);
+  aura = halo.canvas;
+  sparks = Array.from({ length: 252 }, () => [r(), r(), r(), r()]);
 }
 
 // Bake a few patches of the procedural skin at a time while the user
@@ -351,27 +359,30 @@ export function drawWhale(g, w, h, t, x, y, energy) {
       /* drain */
     }
   const size = Math.min(w * (w < h ? 0.88 : 0.652), h * 1.19) / 1080;
-  const phase = t * 0.92;
+  const phase = t * 0.96 + 0.19 * sin(t * 1.92),
+    breath = sin(t * 0.73 - 0.72);
   g.save();
   g.translate(
     w * (0.5 + x * 0.056 + cos(t * 0.245) * 0.021),
     h * (0.377 + 0.018 * sin(t * 0.55) + y * 0.065),
   );
-  g.scale(size, size);
+  g.scale(size, size * (1 + 0.018 * breath));
   g.rotate(0.074 + 0.061 * sin(0.46 * t) + 0.036 * y);
   g.translate(-546, -115);
   function spine(u) {
     let b = Math.max(0, (u - 342) / 535);
-    return b * b * (-39 + 59 * sin(phase - 2.05 * b) + 20 * energy);
-  }
-  for (let i = 0; i < 5; i++)
-    light(
-      g,
-      160 + 177 * i,
-      115 + spine(160 + 177 * i),
-      286,
-      0.23 + energy * 0.12,
+    return (
+      b *
+      b *
+      (-36 +
+        (68 + energy * 12) * sin(phase - 2.28 * b) +
+        9 * sin(2 * phase - 4 * b) +
+        17 * energy)
     );
+  }
+  g.globalAlpha = 0.81 + 0.17 * energy + 0.08 * breath;
+  g.drawImage(aura, -150, -195, 1440, 640);
+  g.globalAlpha = 1;
   // Delicate wakes trailing the tips of the flukes.
   g.save();
   g.globalCompositeOperation = "lighter";
@@ -408,7 +419,7 @@ export function drawWhale(g, w, h, t, x, y, energy) {
   g.restore();
   g.save();
   g.translate(856, 110 + spine(856));
-  g.rotate(-0.06 + 0.15 * cos(phase - 2.1) + 0.14 * sin(phase - 2.1));
+  g.rotate(-0.06 + 0.21 * cos(phase - 2.45) + 0.14 * sin(phase - 2.45));
   function lobe(near) {
     g.save();
     g.rotate(near ? -0.4 + 0.09 * sin(phase) : 0.06);
@@ -421,11 +432,11 @@ export function drawWhale(g, w, h, t, x, y, energy) {
   lobe(true);
   g.restore();
   g.drawImage(skin, 0, 0, 684, 480, 0, 0, 342, 240);
-  for (let i = 340; i < 900; i += 10) {
+  for (let i = 340; i < 900; i += 16) {
     g.save();
     const s = spine(i);
-    g.transform(1, (spine(i + 10) - s) / 10, 0, 1, i, s);
-    g.drawImage(skin, i * 2, 0, 23, 480, 0, 0, 11.5, 240);
+    g.transform(1, (spine(i + 16) - s) / 16, 0, 1, i, s);
+    g.drawImage(skin, i * 2, 0, 35, 480, 0, 0, 17.5, 240);
     g.restore();
   }
   g.save();
@@ -448,7 +459,7 @@ export function drawWhale(g, w, h, t, x, y, energy) {
         dx,
         84 + 32 * sin(i * 0.148 - 0.66) + 7 * sin(i * 0.37) + spine(dx),
         14 + energy * 21,
-        v * (0.41 + energy * 0.48),
+        v * (0.47 + 0.17 * breath + energy * 0.36),
       );
   }
   for (let i = 0; i < 13; i++) {

@@ -164,7 +164,16 @@ function crystal(g, body, t, texture) {
       facets.closePath();
       const gradient = g.createLinearGradient(a[0], a[1], c[0], c[1]);
       gradient.addColorStop(0, tones[Math.min(11, brightness + 2) | 0]);
-      gradient.addColorStop(0.63, tones[Math.max(0, brightness - 1) | 0]);
+      const band = 0.48 + 0.25 * sin(2 * yaw + j);
+      gradient.addColorStop(
+        band - 0.05,
+        tones[Math.max(0, brightness - 2) | 0],
+      );
+      gradient.addColorStop(band, glint > 0.6 ? "#e4fff9" : "#95baff9e");
+      gradient.addColorStop(
+        band + 0.06,
+        tones[Math.max(0, brightness - 1) | 0],
+      );
       gradient.addColorStop(1, tones[Math.min(11, brightness + 1) | 0]);
       g.fillStyle = gradient;
     } else g.fillStyle = tones[brightness | 0];
@@ -172,6 +181,17 @@ function crystal(g, body, t, texture) {
     g.lineWidth = edge;
     g.strokeStyle = rim > 0.69 || brightness > 8 ? "#edffff" : "#92dcff66";
     g.stroke();
+    if (r > 17 && glint > 0.94) {
+      const k = (glint - 0.94) * r * 6;
+      g.strokeStyle = "#fff";
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(b[0] - k, b[1]);
+      g.lineTo(b[0] + k, b[1]);
+      g.moveTo(b[0], b[1] - k * 0.46);
+      g.lineTo(b[0], b[1] + k * 0.46);
+      g.stroke();
+    }
     if (r > 24 && j % 4 === 2) {
       g.beginPath();
       g.moveTo(a[0], a[1]);
@@ -204,7 +224,8 @@ export function orbit() {
     texture = inclusions();
   const shards = [];
   let spin = 0,
-    attraction = 0;
+    attraction = 0,
+    velocity = 0;
   for (const [k, path] of paths.entries()) {
     for (let i = 0; i < path[4]; i++) {
       const id = shards.length;
@@ -239,7 +260,12 @@ export function orbit() {
     if (radius <= 0) return;
     const strength = reduced ? 0.2 : 1;
     spin += dt * (charge * charge * 4.3 + focus * 0.45) * strength;
-    attraction += (focus - attraction) * (1 - Math.exp(-dt * 8));
+    // Spring return is integrated in short steps after a missed frame.
+    for (let left = dt; left > 0; left -= 1 / 90) {
+      const step = Math.min(left, 1 / 90);
+      velocity += ((focus - attraction) * 115 - velocity * 12) * step;
+      attraction += velocity * step;
+    }
     const pull = Math.max(attraction, charge ** 2) * strength;
     const centerX = cx + ((mx + 0.5) * W - cx) * pull;
     const centerY = cy + ((my + 0.5) * H - cy) * pull;

@@ -237,7 +237,7 @@ export function resonance(ac, master) {
 
   // Cross the stereo field as the aperture opens. The bass settles on the
   // new drone while two higher strands cross and resolve above it.
-  function passage(from, to) {
+  function passage(from, to, origin = 0) {
     if (world < 0 || from === to || !roots[from] || !roots[to]) return;
     const start = ac.currentTime;
     for (const [a, b, pan, gain, length] of [
@@ -249,8 +249,9 @@ export function resonance(ac, master) {
       tone.frequency.setValueAtTime(roots[from] * a, start);
       tone.frequency.exponentialRampToValueAtTime(roots[to] * b, start + 1.02);
       const channel = place(tone, start, pan, 0, length);
-      channel.pan.setValueAtTime(pan, start);
-      channel.pan.linearRampToValueAtTime(-pan, start + 1.16);
+      channel.pan.setValueAtTime(0.67 * pan + 0.64 * origin, start);
+      channel.pan.linearRampToValueAtTime(-pan, start + 1.06);
+      channel.pan.linearRampToValueAtTime(0, start + length);
       channel.level.setValueAtTime(0, start);
       channel.level.linearRampToValueAtTime(gain, start + 0.91);
       channel.level.exponentialRampToValueAtTime(0.00001, start + length);

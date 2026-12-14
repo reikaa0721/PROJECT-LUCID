@@ -1,0 +1,8 @@
+1280 http://localhost:3105 {"name": "赤月之海", "px": [1280, 720], "fps": 58, "p95": 17, "worst": 83, "introMax": 50}
+1280 http://localhost:3105 {"name": "星辰之隙", "px": [1280, 720], "fps": 55.7, "p95": 33, "worst": 83, "introMax": 33}
+1280 http://localhost:3105 {"name": "浮生之树", "px": [1280, 720], "fps": 58, "p95": 17, "worst": 67, "introMax": 50}
+1280 http://localhost:3105 {"name": "鲸落星河", "px": [1093, 615], "fps": 23.6, "p95": 67, "worst": 217, "introMax": 100}
+390 http://localhost:3105 {"name": "赤月之海", "px": [663, 1434], "fps": 46.9, "p95": 33, "worst": 67, "introMax": 50}
+390 http://localhost:3105 {"name": "星辰之隙", "px": [663, 1434], "fps": 58.3, "p95": 17, "worst": 33, "introMax": 50}
+390 http://localhost:3105 {"name": "浮生之树", "px": [663, 1434], "fps": 59.7, "p95": 17, "worst": 33, "introMax": 33}
+390 http://localhost:3105 {"name": "鲸落星河", "px": [663, 1434], "fps": 28, "p95": 50, "worst": 100, "introMax": 67}

@@ -131,6 +131,16 @@ export function passage() {
       g.stroke();
     }
 
+    // Short-lived sparks spiral inwards against the outward flow.
+    for (let i = 0; i < 81; i++) {
+      const u = (i * 0.623 + p * 1.7) % 1,
+        a = i * 2.4 - p * 0.69 + u * 0.31,
+        d = r * (1 - 0.44 * u * u);
+      const radius = unit * (1 + 1.58 * sin(i * 7) ** 2);
+      g.fillStyle = i % 3 === 0 ? "#ffffe2" : next;
+      g.globalAlpha = light * 0.88 * sin(PI * u);
+      g.fillRect(d * cos(a), d * sin(a), radius, radius);
+    }
     // Two glints, stretched horizontally like an anamorphic lens.
     for (let k = 0; k < 2; k++) {
       const a = 2.75 * p + k * PI - 1.17;

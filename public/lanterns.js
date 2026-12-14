@@ -30,6 +30,12 @@ function paper() {
   g.stroke(body);
   g.save();
   g.clip(body);
+  for (let i = 1; i <= 1250; i++) {
+    const x = 60 * ((i * 0.754877) % 1) - 30,
+      y = 79 * ((i * 0.56984) % 1) - 39;
+    g.fillStyle = i % 2 ? "#fff4bf35" : "#891b061c";
+    g.fillRect(x, y, 0.6 + sin(i) ** 2, 1 + 3 * cos(i * 17) ** 6);
+  }
   g.lineWidth = 1;
   for (let k = -2; k <= 2; k++) {
     g.strokeStyle = "#fff9bf99";
@@ -69,14 +75,16 @@ export function lanterns() {
     const unit = min(w / 840, h / 680);
     function lantern(X, Y, size, id, opacity) {
       g.save();
-      g.globalAlpha = opacity;
+      const flicker =
+        0.5 + 0.31 * sin(t * 9 + id) + 0.19 * cos(16 * t + id * 3);
+      g.globalAlpha = opacity * (0.86 + 0.14 * flicker);
       g.translate(X, Y);
       g.rotate(0.19 * sin(1.22 * t + id));
       g.scale(size, size);
       g.drawImage(sprite, -144, -144);
       g.fillStyle = "#ffffed";
       g.beginPath();
-      g.ellipse(0, 31, 3.4, 7 + 3 * sin(14 * t + id), 0, 0, PI * 2);
+      g.ellipse(0, 31, 3.2 + flicker, 5 + 6 * flicker, 0, 0, PI * 2);
       g.fill();
       g.restore();
     }
@@ -92,6 +100,34 @@ export function lanterns() {
       let Y = line * (1 - u * 1.14);
       let s = unit * (0.08 + d ** 4 * 0.74) * (0.5 + 0.5 * zoom);
       lantern(X, Y, s, i, min(1, 8 * u, 10 * (1 - u)) * (0.38 + 0.62 * zoom));
+    }
+    // Detached leaves turn edge-on as they settle in front of the lanterns.
+    for (let i = 0; i < 37; i++) {
+      const d = (i * 0.382) % 1,
+        u = (i * 0.57 + t * (0.063 + d * 0.056)) % 1;
+      const theta = i * 7 + t * (1.6 + d),
+        s = unit * (2 + 8 * d * d);
+      const X =
+        w *
+        (0.5 + 0.46 * sin(i * 142) + 0.055 * sin(theta * 0.6) - x * d * 0.24);
+      g.save();
+      g.translate(X, line * (0.11 + u * 0.89) + s * 1.5 * cos(theta));
+      g.rotate(theta * 0.8);
+      g.scale(s, s * (0.16 + 0.84 * Math.abs(cos(theta))));
+      g.globalAlpha = sin(PI * u) ** 0.5 * (0.22 + 0.71 * zoom);
+      g.fillStyle = cos(theta) > 0 ? "#ffba49" : "#ffec9e";
+      g.beginPath();
+      g.moveTo(-1, 0);
+      g.quadraticCurveTo(0.13, -1, 1.2, 0);
+      g.quadraticCurveTo(0, 1, -1, 0);
+      g.fill();
+      g.strokeStyle = "#b7350d";
+      g.lineWidth = 0.08;
+      g.beginPath();
+      g.moveTo(-1.25, 0);
+      g.quadraticCurveTo(0, 0.1, 0.8, 0);
+      g.stroke();
+      g.restore();
     }
     loose = loose.filter((o) => t - o.time < 8);
     for (let [i, o] of loose.entries()) {

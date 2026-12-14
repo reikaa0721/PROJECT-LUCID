@@ -143,6 +143,10 @@ $("#still").onclick = () => {
 let pixelBudget = 1650000,
   elapsed = 0,
   frameCount = 0,
+  goodWindows = 0,
+  lastInput = 0,
+  vx = 0,
+  vy = 0,
   anchor,
   focus = 0,
   wind,
@@ -266,7 +270,7 @@ function change(i, initial = false, auto = false) {
   if (inside) cue();
   syncEcho();
   tune();
-  if (enabled) music.passage(old, scene);
+  if (enabled) music.passage(old, scene, mx);
   [0, 3, 5].forEach((k, i) => chime(k, i * 0.26));
 }
 function verse() {
@@ -298,9 +302,16 @@ function cue() {
     );
   else if (scene === 3) phrases.replay(3, t + 1.45);
 }
+function reveal() {
+  lastInput = t;
+  document.body.classList.remove("quiet");
+}
+for (const ev of ["pointermove", "pointerdown", "keydown", "focusin"])
+  document.addEventListener(ev, reveal, { passive: true });
 function stopTour() {
   if (!roaming) return;
   roaming = false;
+  reveal();
   tour.setAttribute("aria-pressed", false);
   tour.querySelector("span").textContent = "漫游";
   tour.title = "自动漫游四幕，轻触画面接手";
@@ -314,6 +325,7 @@ tour.onclick = () => {
   if (roaming) return stopTour();
   if (down) release(true);
   roaming = true;
+  reveal();
   document.body.classList.add("roaming");
   tour.setAttribute("aria-pressed", true);
   tour.title = "停止自动漫游";
@@ -416,6 +428,10 @@ onpointermove = (e) => {
   charge = 0;
   if (scene === 1) focus = 1;
   phrases.extend(mx + 0.5, my + 0.5, t);
+  if (my > 0.15 && (!waves.length || t - waves.at(-1).time > 0.21)) {
+    waves = waves.slice(-4);
+    waves.push({ x: e.clientX, y: e.clientY, time: t });
+  }
 };
 c.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0 || activePointer !== null) return;
@@ -521,6 +537,12 @@ function draw(now) {
   t += dt;
   animTime += dt * (reduced.matches ? 0.14 : 1);
   if (roaming) {
+    if (
+      t - lastInput > 3.2 &&
+      !document.body.classList.contains("quiet") &&
+      !document.activeElement?.matches(":focus-visible")
+    )
+      document.body.classList.add("quiet");
     let age = t - startTime;
     if (age >= (scene === 3 ? 18 : 12)) {
       if (scene === 3) stopTour();
@@ -543,15 +565,34 @@ function draw(now) {
   elapsed += dt;
   frameCount++;
   if (elapsed > 3) {
-    if (frameCount / elapsed < 28 && c.width * c.height > 670000) {
-      pixelBudget = Math.max(600000, c.width * c.height * 0.73);
+    const fps = frameCount / elapsed,
+      current = c.width * c.height;
+    goodWindows = fps >= 52 ? goodWindows + 1 : 0;
+    if (fps < 32 && current > 540000) {
+      pixelBudget = Math.max(510000, current * 0.73);
+      resize();
+    } else if (goodWindows >= 2 && pixelBudget < 1650000) {
+      pixelBudget = Math.min(1650000, pixelBudget * 1.24);
+      goodWindows = 0;
       resize();
     }
     elapsed = frameCount = 0;
   }
   let ease = 1 - Math.exp(-dt * 3);
-  x += (mx - x) * ease;
-  y += (my - y) * ease;
+  const drift =
+    roaming || down
+      ? 0
+      : Math.min(1, Math.max(0, (t - lastInput - 1.8) * 0.43));
+  const motion = reduced.matches ? 0.12 : 1;
+  const tx = (1 - drift) * mx + 0.064 * drift * sin(animTime * 0.43),
+    ty = (1 - drift) * my + 0.043 * drift * cos(animTime * 0.32);
+  for (let left = dt; left > 0; left -= 1 / 90) {
+    const step = Math.min(1 / 90, left);
+    vx += ((tx * motion - x) * 54 - vx * 13) * step;
+    vy += ((ty * motion - y) * 54 - vy * 13) * step;
+    x += vx * step;
+    y += vy * step;
+  }
   focus = Math.max(0, focus - dt * 0.68);
   if (inside) {
     hint.style.opacity = roaming
@@ -652,6 +693,7 @@ function draw(now) {
       waves,
       reduced.matches,
       W * (0.5 + zoom * x * 0.42),
+      vx * zoom,
     );
     if (scene === 2) {
       g.save();
@@ -779,7 +821,7 @@ function draw(now) {
     g.strokeStyle = "white";
     g.lineWidth = 2;
     g.beginPath();
-    g.arc(W * (x + 0.5), H * (y + 0.5), 30, -PI / 2, TAU * charge - PI / 2);
+    g.arc(W * (mx + 0.5), H * (my + 0.5), 30, -PI / 2, TAU * charge - PI / 2);
     g.stroke();
     g.lineWidth = 1;
   }

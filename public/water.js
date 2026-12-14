@@ -124,6 +124,7 @@ export function water(
   waves,
   reduced,
   boatX = W / 2,
+  velocity = 0,
 ) {
   const depth = H - line;
   if (depth <= 0) return;
@@ -177,10 +178,30 @@ export function water(
 
   // Two shallow fans of light peel away from the hull.
   const wakeY = line + 0.041 * H;
+  const lag = scale * max(-85, min(85, velocity * 144));
+  g.strokeStyle = accent;
+  for (let k = 0; k < 3; k++) {
+    const u = (clock * 0.45 + k / 3) % 1,
+      r = (22 + u * 74) * scale;
+    g.globalAlpha = 0.48 * sin(PI * u) * (1 - u);
+    g.beginPath();
+    g.ellipse(
+      boatX - u * lag,
+      wakeY + u * 7 * scale,
+      r,
+      r * 0.135,
+      0,
+      0,
+      2 * PI,
+    );
+    g.stroke();
+  }
   for (let i = 0; i < 38; i++) {
     const d = (i * 0.618034 + clock * 0.41) % 1;
     const x =
-      boatX + (i % 2 ? -1 : 1) * scale * (26 + 54 * d + 47 * d * sin(i * 7.1));
+      boatX -
+      lag * d +
+      (i % 2 ? -1 : 1) * scale * (26 + 54 * d + 47 * d * sin(i * 7.1));
     const y = wakeY + scale * (2 + d * d * 25 + 3 * sin(i));
     const r = (18 + 12 * d) * scale;
     g.globalAlpha = 0.47 * sin(PI * d) ** 2;

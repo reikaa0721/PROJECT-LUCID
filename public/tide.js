@@ -1,9 +1,44 @@
-import { drawWhale } from "./whale.js";
-
-// Cache the transparent swimming layer for the distorted reflection. Only
-// paint the whale once per frame, including on high-DPI mobile screens.
-const surface = document.createElement("canvas"),
-  ctx = surface.getContext("2d");
+import { swim } from "./whale.js";
+// The water and gestures keep running while the next pose is rasterized.
+// Submit at most one outstanding frame, and retire the previous bitmap.
+let painter,
+  image,
+  pending = false,
+  queuedAt = -1;
+function pose(args) {
+  if (painter === undefined) {
+    painter = null;
+    if (
+      globalThis.Worker &&
+      globalThis.OffscreenCanvas?.prototype.transferToImageBitmap
+    )
+      try {
+        painter = new Worker(new URL("./swim-worker.js", import.meta.url), {
+          type: "module",
+        });
+        painter.onmessage = ({ data }) => {
+          image?.close?.();
+          image = data;
+          pending = false;
+        };
+        painter.onerror = () => {
+          painter.terminate();
+          painter = null;
+          image?.close?.();
+          image = null;
+        };
+      } catch {
+        painter = null;
+      }
+  }
+  if (!painter) return swim(...args);
+  if (!pending && clock - queuedAt >= 0.023) {
+    queuedAt = clock;
+    pending = true;
+    painter.postMessage(args);
+  }
+  return image;
+}
 const { sin, max, min, PI } = Math;
 let clock = 0;
 export function tide(g, w, h, dt, x, y, lift, horizon, energy, still) {
@@ -17,19 +52,10 @@ export function tide(g, w, h, dt, x, y, lift, horizon, energy, still) {
   const dpi = min(g.getTransform().a, 1.35, Math.sqrt(330000 / (w * height)));
   const sw = Math.ceil(w * dpi),
     sh = Math.ceil(height * dpi);
-  if (surface.width !== sw || surface.height !== sh) {
-    surface.width = sw;
-    surface.height = sh;
-  }
   clock += dt * (still ? 0.16 : 1);
-  ctx.setTransform(sw / w, 0, 0, sh / height, 0, 0);
-  ctx.clearRect(0, 0, w, height);
-  ctx.save();
-  ctx.translate(w * 0.5, half);
-  ctx.scale(scale, scale);
-  ctx.translate(-0.5 * w, -0.377 * h);
-  drawWhale(ctx, w, h, clock, x, y, energy);
-  ctx.restore();
+  const surface = pose([w, h, sw, sh, height, scale, clock, x, y, energy]);
+  if (!surface) return;
+  const rows = surface.height;
   g.drawImage(surface, 0, top, w, height);
   g.save();
   const water = h - horizon;
@@ -37,9 +63,10 @@ export function tide(g, w, h, dt, x, y, lift, horizon, energy, still) {
   for (let k = 0; k < water; k += 5) {
     const u = k / water;
     const row =
-      (((0.72 - 0.59 * u + 0.006 * sin(1.2 * k + clock * 2)) * h - top) * sh) /
+      (((0.72 - 0.59 * u + 0.006 * sin(1.2 * k + clock * 2)) * h - top) *
+        rows) /
       height;
-    if (row < 0 || row >= sh) continue;
+    if (row < 0 || row >= rows) continue;
     let shift =
       (sin(k * 3.1 + clock * 1.4) * 6 + sin(k * 0.73 - clock) * 9) * (u + 0.3);
     g.globalAlpha =
@@ -51,7 +78,7 @@ export function tide(g, w, h, dt, x, y, lift, horizon, energy, still) {
       0,
       row,
       surface.width,
-      (5 * 0.59 * h * sh) / (water * height),
+      (5 * 0.59 * h * rows) / (water * height),
       shift,
       horizon + k,
       w,

@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  p.click('#enter')
  p.mouse.move(932,502)
  assert p.get_attribute('#tour','aria-pressed')=='true'
- for name in ['星辰之隙','浮生之树','鲸落星河']:
+ for name in ['星辰之隙','浮生之树','鲸落星河','镜海生花']:
   p.wait_for_function("n=>document.querySelector('#name').textContent===n",arg=name,timeout=30000)
   print(name,p.evaluate('performance.now()'))
  p.wait_for_function("document.querySelector('#tour').getAttribute('aria-pressed')==='false'",timeout=35000)
@@ -40,11 +40,17 @@ with sync_playwright() as pw:
   p.mouse.move(240+j*24,352-140*math.sin(j*.20))
   p.wait_for_timeout(33)
  p.mouse.up()
- p.wait_for_timeout(5100)
+ p.wait_for_timeout(1200)
+ p.click('#echo')
+ p.wait_for_timeout(3300)
  p.click('#share')
  p.wait_for_timeout(1700)
  print('link',p.input_value('#link'))
  p.click('#seal')
+ p.mouse.move(640,310);p.mouse.down()
+ p.wait_for_function("document.querySelector('#name').textContent==='赤月之海'",timeout=6500)
+ p.mouse.up()
+ p.wait_for_timeout(1900)
  p.click('#back');p.wait_for_timeout(1100)
  events=p.evaluate("({soundAt,end:performance.now(),frames:times.length,fps:1000*(times.length-1)/(times.at(-1)-times[0]),visits})")
  print(events)

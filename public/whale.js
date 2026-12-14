@@ -8,7 +8,10 @@ function randomSource() {
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 function sheet(w, h, k = 2) {
-  let c = document.createElement("canvas");
+  let c =
+    typeof document !== "undefined"
+      ? document.createElement("canvas")
+      : new OffscreenCanvas(w * k, h * k);
   c.width = w * k;
   c.height = h * k;
   let g = c.getContext("2d", { willReadFrequently: true });
@@ -351,7 +354,8 @@ const bake = build();
 function warmup() {
   if (!sparks && !bake.next().done) requestIdleCallback(warmup);
 }
-if (typeof requestIdleCallback === "function") requestIdleCallback(warmup);
+if (typeof requestIdleCallback === "function" && !globalThis.OffscreenCanvas)
+  requestIdleCallback(warmup);
 
 export function drawWhale(g, w, h, t, x, y, energy) {
   if (!sparks)
@@ -479,4 +483,26 @@ export function drawWhale(g, w, h, t, x, y, energy) {
     stamp(g, u, v, 0.4 + d * d * 1.45, "#b5ffff");
   }
   g.restore();
+}
+
+let surface, pen;
+export function swim(w, h, sw, sh, height, scale, clock, x, y, energy) {
+  if (!surface) {
+    surface =
+      typeof document !== "undefined"
+        ? document.createElement("canvas")
+        : new OffscreenCanvas(sw, sh);
+    pen = surface.getContext("2d");
+  }
+  if (surface.width !== sw || surface.height !== sh) {
+    surface.width = sw;
+    surface.height = sh;
+  }
+  pen.setTransform(sw / w, 0, 0, sh / height, 0, 0);
+  pen.clearRect(0, 0, w, height);
+  pen.translate(w * 0.5, height * 0.5);
+  pen.scale(scale, scale);
+  pen.translate(-0.5 * w, -0.377 * h);
+  drawWhale(pen, w, h, clock, x, y, energy);
+  return surface;
 }

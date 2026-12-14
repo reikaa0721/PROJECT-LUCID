@@ -227,7 +227,7 @@ strong {
 .track:before {
   display: block;
   content: "";
-  width: 25%;
+  width: 20%;
   height: 2px;
   background: var(--accent);
   transform: translateX(calc(var(--pos) * 100%));
@@ -841,5 +841,38 @@ button:focus-visible {
   }
   * {
     transition-duration: 0.01s !important;
+  }
+}
+
+dialog {
+  max-height: 92dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#list button {
+  height: clamp(46px, 11.3vh, 103px);
+  text-shadow: 0 1px 4px #11091b;
+}
+#list button[aria-current="true"] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.dawn main {
+  text-shadow: 0 2px 24px #46174a;
+}
+.dawn #enter {
+  background: #2e163e80;
+}
+.dawn :is(section p, #verse) {
+  text-shadow:
+    0 2px 5px #240d36,
+    0 1px 10px #3d1541;
+}
+@media (max-height: 420px) {
+  #list button {
+    height: clamp(42px, 11vh, 52px);
+  }
+  dialog {
+    padding: 14px 18px;
   }
 }

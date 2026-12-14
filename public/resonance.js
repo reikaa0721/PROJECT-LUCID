@@ -1,6 +1,6 @@
 // D minor, C major, F major. Touch position selects the same scale degree
 // in each dream, but each has its own resonant material and tempo.
-const roots = [293.66, 261.63, 349.23, 293.66];
+const roots = [293.66, 261.63, 349.23, 293.66, 329.63];
 const major = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4];
 const minor = [1, 6 / 5, 4 / 3, 3 / 2, 16 / 9, 2, 12 / 5];
 
@@ -37,6 +37,17 @@ const modes = [
     [0.497, 0.24, 0.71, 0.07],
     [1.5, 0.22, 0.47, 0.073],
     [2.001, 0.1, 0.31, 0.093],
+  ],
+  null, // The whale has its own continuous score.
+  [
+    // Glass piano attack over softly bowed, slightly detuned harmonics.
+    [1, 0.85, 0.51, 0.006],
+    [1.002, 0.21, 1.01, 0.045],
+    [0.5, 0.42, 0.82, 0.125],
+    [2.004, 0.34, 0.48, 0.007],
+    [3, 0.11, 0.54, 0.19],
+    [4.126, 0.12, 0.23, 0.003],
+    [6.44, 0.062, 0.09, 0.002],
   ],
 ];
 
@@ -75,10 +86,10 @@ function instrument(index) {
 }
 
 // Warm one timbre per idle period on the title screen. No AudioContext or
-// autoplay is needed. The three reusable buffers occupy 864 KB in total.
+// autoplay is needed. The four reusable buffers occupy 1152 KB in total.
 const bank = [];
 function warm() {
-  const index = modes.findIndex((_, i) => !bank[i]);
+  const index = modes.findIndex((mode, i) => mode && i < 3 && !bank[i]);
   if (index < 0) return;
   bank[index] = instrument(index);
   requestIdleCallback(warm);
@@ -116,6 +127,16 @@ const phrases = [
     [3, 2],
     [2, 1],
     [1, 9],
+  ],
+  null,
+  [
+    [0, 3],
+    [2, 2],
+    [4, 1],
+    [5, 5],
+    [3, 3],
+    [1, 3],
+    [0, 6],
   ],
 ];
 
@@ -228,7 +249,7 @@ export function resonance(ac, master) {
       // Answer from the far shore, a fifth or an octave over the drone.
       pluck(turn % 2 ? 0 : 3, at + 0.17, -side || 0.42, 0.052, 0.5);
     }
-    next = Math.max(next, t) + beats * [0.41, 0.51, 0.35][world];
+    next = Math.max(next, t) + beats * [0.41, 0.51, 0.35, 0, 0.48][world];
     if (++cursor === row.length) {
       turn++;
       cursor = 0;
@@ -258,5 +279,17 @@ export function resonance(ac, master) {
     }
   }
 
-  return { scene, strike, passage, pulse };
+  function drop(pan = 0) {
+    if (world !== 4) return;
+    const at = ac.currentTime,
+      o = ac.createOscillator();
+    o.frequency.setValueAtTime(316, at);
+    o.frequency.exponentialRampToValueAtTime(1318.5, at + 0.109);
+    const { level } = place(o, at, pan, 0, 0.73);
+    level.linearRampToValueAtTime(0.125, at + 0.018);
+    level.exponentialRampToValueAtTime(0.0001, at + 0.72);
+    pluck(0, at, -pan, 0.132, 0.5);
+    pluck(4, at + 0.16, 0.56, 0.086);
+  }
+  return { scene, strike, passage, pulse, drop };
 }

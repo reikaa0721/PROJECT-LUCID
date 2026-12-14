@@ -2,10 +2,10 @@
 // Sample the note and the visible star together. One finite line per scene.
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const TAU = 2 * Math.PI;
-const palette = ["#ff9468", "#8bcfff", "#ffd679", "#7bffda"];
+const palette = ["#ff9468", "#8bcfff", "#ffd679", "#7bffda", "#ff9ebb"];
 
 export function memory(play, onNote) {
-  const phrases = Array(4).fill(null);
+  const phrases = Array(5).fill(null);
   let pending,
     song,
     writing = false,
@@ -45,7 +45,7 @@ export function memory(play, onNote) {
   function replay(
     scene,
     t,
-    order = scene === 3 ? [0, 1, 2, 3] : [scene],
+    order = scene === 3 ? [0, 1, 2, 3, 4] : [scene],
     bank = phrases,
   ) {
     const queue = order

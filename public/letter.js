@@ -1,6 +1,7 @@
 // A dream letter is a URL fragment. No microphone, image or server upload.
 // 1 byte for each axis and 1 for absolute time in 32 ms units. Four
 // length-prefixed phrases take at most 838 URL characters + the prefix.
+// Five take 1047. Keep writing the original format until dream five is drawn.
 // Never round a note across one of the seven pitch boundaries.
 function quantize(x) {
   const k = Math.min(6, Math.floor(x * 7));
@@ -13,8 +14,9 @@ function quantize(x) {
   );
 }
 export function encode(paths) {
-  const bytes = [];
-  for (const line of paths) {
+  const bytes = [],
+    extended = !!paths[4];
+  for (const line of paths.slice(0, extended ? 5 : 4)) {
     bytes.push(line?.length || 0);
     if (line)
       for (const p of line)
@@ -25,7 +27,7 @@ export function encode(paths) {
         );
   }
   return (
-    "#song=" +
+    (extended ? "#song2=" : "#song=") +
     btoa(String.fromCharCode(...bytes))
       .replaceAll("+", "-")
       .replaceAll("/", "_")
@@ -33,17 +35,23 @@ export function encode(paths) {
   );
 }
 export function decode(hash) {
-  if (!/^#song=[A-Za-z0-9_-]{6,838}$/.test(hash)) return;
+  const extended = /^#song2=[A-Za-z0-9_-]{7,1047}$/.test(hash);
+  if (!extended && !/^#song=[A-Za-z0-9_-]{6,838}$/.test(hash)) return;
   let data;
   try {
-    data = atob(hash.slice(6).replaceAll("-", "+").replaceAll("_", "/"));
+    data = atob(
+      hash
+        .slice(extended ? 7 : 6)
+        .replaceAll("-", "+")
+        .replaceAll("_", "/"),
+    );
   } catch {
     return;
   }
   let i = 0;
   const read = () => data.charCodeAt(i++),
     paths = [];
-  for (let scene = 0; scene < 4; scene++) {
+  for (let scene = 0; scene < (extended ? 5 : 4); scene++) {
     const n = read();
     if (!Number.isInteger(n) || n > 52 || n === 1 || i + 3 * n > data.length)
       return;
@@ -63,7 +71,13 @@ export function decode(hash) {
     }
     paths.push(n ? row : null);
   }
-  if (i === data.length && paths.some(Boolean)) return paths;
+  if (
+    i === data.length &&
+    paths.some(Boolean) &&
+    (!extended || paths[4]) &&
+    encode(paths) === hash
+  )
+    return paths;
 }
 
 // Voyage uses its own score, never overwriting a hand-drawn phrase.

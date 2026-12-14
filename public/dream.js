@@ -1,3 +1,22 @@
+import { garden } from "./bloom.js";
+const bloom = garden();
+let bloomAt = 0,
+  bloomCue = 0;
+const beats = [
+  [2.72, -1],
+  [3.52, 2],
+  [4.17, 3],
+  [4.8, 5],
+  [5.35, 4],
+  [6.7, 6],
+  [7.96, 5],
+  [8.7, 3],
+  [9.29, 2],
+  [11.15, 4],
+  [11.67, 3],
+  [12.44, 1],
+  [13.25, 0],
+];
 import { passage } from "./passage.js";
 import { water } from "./water.js";
 import { resonance } from "./resonance.js";
@@ -12,12 +31,13 @@ import { shoal } from "./shoal.js";
 const $ = (s) => document.querySelector(s),
   c = $("canvas"),
   g = c.getContext("2d", { alpha: false });
-const worlds = ["赤月之海", "星辰之隙", "浮生之树", "鲸落星河"],
-  colors = ["#ff392d", "#89dfff", "#ffbc53", "#68ffe5"];
-const images = ["bbbb", "6113", "6cf3", "aurora"].map((k) => {
+const worlds = ["赤月之海", "星辰之隙", "浮生之树", "鲸落星河", "镜海生花"],
+  colors = ["#ff392d", "#89dfff", "#ffbc53", "#68ffe5", "#ff9dbc"];
+const images = ["bbbb", "6113", "6cf3", "aurora", "dawn"].map((k) => {
   let i = new Image();
   i.onerror = () => notice("布景加载失败，请检查网络并刷新");
-  i.src = k + ".webp";
+  i.dataset.src = k + ".webp";
+  if (k !== "dawn") i.src = i.dataset.src;
   return i;
 });
 let W,
@@ -49,6 +69,7 @@ const tour = $("#tour"),
 let music,
   roaming = false;
 function onNote(p, j) {
+  if (scene === 4) bloom.touch(p.x, p.y, t);
   if (scene === 2) lamps.lift(p.x, p.y, animTime);
   if (scene === 0 && j === 0) {
     if (roaming) birds.launch(1.08, 0.65, animTime + 2.18, true);
@@ -222,7 +243,7 @@ function tune() {
   score.setScene(enabled ? scene : -1);
   for (const [o, k] of notes)
     o.frequency.setTargetAtTime(
-      [73.42, 65.41, 87.31, 73.42][scene] * k,
+      [73.42, 65.41, 87.31, 73.42, 82.41][scene] * k,
       ac.currentTime,
       0.6,
     );
@@ -252,10 +273,19 @@ function change(i, initial = false, auto = false) {
   if (down) release(false);
   phrases.reset();
   scene = target;
+  if (
+    scene >= 3 &&
+    (!images[4].src || (images[4].complete && !images[4].naturalWidth))
+  )
+    images[4].src = images[4].dataset.src;
+  bloom.reset();
+  bloomAt = t;
+  bloomCue = 0;
   document
     .querySelectorAll("#list button")
     .forEach((b, k) => b.setAttribute("aria-current", k === scene));
-  document.body.classList.toggle("leviathan", scene === 3);
+  document.body.classList.toggle("leviathan", scene >= 3);
+  document.body.classList.toggle("dawn", scene === 4);
   fade = initial ? 0 : 1;
   step = 0;
   startTime = t;
@@ -271,16 +301,17 @@ function change(i, initial = false, auto = false) {
   syncEcho();
   tune();
   if (enabled) music.passage(old, scene, mx);
-  [0, 3, 5].forEach((k, i) => chime(k, i * 0.26));
+  if (scene !== 4) [0, 3, 5].forEach((k, i) => chime(k, i * 0.26));
 }
 function verse() {
   $("#chapter").textContent = worlds[scene];
-  $("#chapter").dataset.number = "一二三四"[scene];
+  $("#chapter").dataset.number = "一二三四五"[scene];
   $("#chapter").dataset.line = [
     "月落在你的掌心",
     "星光记得来路",
     "一粒梦长成了森林",
     "你画的星，鲸还记得",
+    "最后一颗星，开成了花",
   ][scene];
   hint.textContent = roaming
     ? "自动漫游　·　轻触画面接手"
@@ -289,10 +320,12 @@ function verse() {
         "划动牵引碎星　·　长按穿越",
         "划动放飞天灯　·　长按穿越",
         "划出星座　·　松手聆听回响",
+        "划动生花　·　松手放蝶　·　长按归月",
       ][scene];
   verseBox.textContent = worlds[scene] + "　·　" + $("#chapter").dataset.line;
 }
 function cue() {
+  if (scene === 4) return;
   if (roaming)
     phrases.replay(
       scene,
@@ -314,7 +347,7 @@ function stopTour() {
   reveal();
   tour.setAttribute("aria-pressed", false);
   tour.querySelector("span").textContent = "漫游";
-  tour.title = "自动漫游四幕，轻触画面接手";
+  tour.title = "自动漫游五幕，轻触画面接手";
   document.body.classList.remove("roaming");
   phrases.stop();
   startTime = t;
@@ -338,6 +371,12 @@ function enter(on) {
   verse();
   if (down) release(true);
   phrases.reset();
+  if (on && scene === 4 && !inside) {
+    portal.begin(c, colors[4], "#fff0cb", 0.5, 0.6);
+    bloom.reset();
+    bloomAt = t;
+    bloomCue = 0;
+  }
   inside = on;
   if (on) cue();
   syncEcho();
@@ -378,7 +417,9 @@ worlds.forEach((w, i) => {
   let b = document.createElement("button");
   b.textContent = "0" + (i + 1) + "　" + w;
   b.style.backgroundImage =
-    "linear-gradient(90deg,#000b,transparent),url(" + images[i].src + ")";
+    "linear-gradient(90deg,#000b,transparent),url(" +
+    images[i].dataset.src +
+    ")";
   b.onclick = () => {
     change(i);
     $("dialog").close();
@@ -387,10 +428,18 @@ worlds.forEach((w, i) => {
 });
 function route() {
   const paths = decode(location.hash);
-  if (paths) phrases.paths.splice(0, 4, ...paths);
-  change(paths || location.hash === "#whale" ? 3 : 0, true);
+  if (paths)
+    phrases.paths.splice(0, 5, ...paths, ...(paths.length === 4 ? [null] : []));
+  change(
+    paths || location.hash === "#whale"
+      ? 3
+      : location.hash === "#bloom"
+        ? 4
+        : 0,
+    true,
+  );
   if (paths) $("#enter").lastChild.textContent = "聆听梦笺";
-  if (location.hash.startsWith("#song=") && !paths)
+  if (/^#song2?=/.test(location.hash) && !paths)
     notice("梦笺不完整，已返回赤月");
 }
 route();
@@ -438,6 +487,7 @@ c.onpointerdown = (e) => {
   stopTour();
   pointer(e);
   if (inside) onNote({ x: mx + 0.5, y: my + 0.5 }, 0);
+  if (inside && scene === 4 && enabled) music.drop(mx * 1.6);
   focus = 1;
   waves = waves.slice(-6);
   waves.push({ x: e.clientX, y: e.clientY, time: t });
@@ -453,6 +503,7 @@ c.onpointerdown = (e) => {
 };
 function release(cancel) {
   if (!down) return;
+  if (scene === 4 && !cancel) bloom.release(t);
   phrases.end(scene, t, cancel);
   down = false;
   anchor = null;
@@ -490,7 +541,7 @@ function boat(X, Y, s) {
 }
 let dust = Array.from({ length: 250 }, () => [r(), r(), r(), r()]);
 function sky(t) {
-  for (let j = 0; j < (scene === 3 ? 0 : 20); j++) {
+  for (let j = 0; j < (scene >= 3 ? 0 : 20); j++) {
     let [a, b, z] = dust[j],
       u = ((t * 0.017 + 0.24 + a * 0.23 + (j > 13 ? 0.51 : 0)) % 1.4) - 0.2;
     let X = W * (u + 0.075 * sin(t * 0.15 + z * 4)),
@@ -534,6 +585,11 @@ function sky(t) {
 function draw(now) {
   let dt = last ? Math.min(0.15, (now - last) / 1000) : 0;
   last = now;
+  if (scene === 4 && !images[4].naturalWidth) {
+    if (images[4].complete) change(0, true);
+    requestAnimationFrame(draw);
+    return;
+  }
   t += dt;
   animTime += dt * (reduced.matches ? 0.14 : 1);
   if (roaming) {
@@ -544,8 +600,8 @@ function draw(now) {
     )
       document.body.classList.add("quiet");
     let age = t - startTime;
-    if (age >= (scene === 3 ? 18 : 12)) {
-      if (scene === 3) stopTour();
+    if (age >= (scene === 4 ? 14 : scene === 3 ? 18 : 12)) {
+      if (scene === 4) stopTour();
       else change(scene + 1, false, true);
       age = 0;
     }
@@ -609,11 +665,25 @@ function draw(now) {
       t - startTime >= 5 &&
       hint.textContent.startsWith("划出")
     )
-      hint.textContent = "划动奏鸣　·　长按回到赤月";
+      hint.textContent = "划动奏鸣　·　长按去镜海";
     verseBox.style.opacity =
       down || roaming
         ? 0
         : Math.min(1, (t - startTime) * 1.3, Math.max(0, 5 - (t - startTime)));
+  }
+  const bloomAge = t - bloomAt;
+  if (scene === 4 && inside) {
+    if (bloomCue < beats.length && bloomAge >= beats[bloomCue][0]) {
+      const [, key] = beats[bloomCue++];
+      if (key < 0) {
+        if (enabled) music.drop();
+        waves.push({
+          x: W * 0.5,
+          y: H * (W / H < 0.85 ? 0.716 : 0.762),
+          time: t,
+        });
+      } else chime(key, 0, 0.57 * sin(bloomCue * 1.61));
+    }
   }
   if (enabled) {
     filter.frequency.setTargetAtTime(
@@ -637,6 +707,7 @@ function draw(now) {
     enabled &&
     inside &&
     scene !== 3 &&
+    (scene !== 4 || bloomAge >= 14) &&
     !down &&
     !phrases.active &&
     !phrases.writing
@@ -654,12 +725,20 @@ function draw(now) {
       (portrait ? 0.79 : Math.min(1.16, Math.max(1, (W / H) * 0.563))) *
       scale,
     w = Math.max(h * 1.777, W * Math.max(1.046, scale));
+  if (scene === 4) {
+    w = W * (1.047 + (scale - 1) * 0.34);
+    h = H * (1.019 + (scale - 1) * 0.25);
+    if (portrait) {
+      w = W * 1.45;
+      h = H * (0.926 + (scale - 1) * 0.25);
+    }
+  }
   if (scene === 3) {
     w = W * (1.046 + (scale - 1) * 0.5);
     h = H * (1.01 + 0.14 * (scale - 1));
   }
   let L = W * 0.5 - w * 0.5 - x * W * 0.04;
-  let horizon = [0.742, 0.754, 0.77, 0.724][scene],
+  let horizon = [0.742, 0.754, 0.77, 0.724, 0.759][scene],
     line =
       H * ((portrait ? 0.66 : 0.704) + 0.044 * zoom + 0.09 * charge) -
       y * 0.024 * H;
@@ -714,6 +793,22 @@ function draw(now) {
       lights(g, W, H, animTime, phrases.energy);
       tide(g, W, H, dt, x, y, zoom, line, phrases.energy, reduced.matches);
     }
+    if (scene === 4)
+      bloom.draw(
+        g,
+        W,
+        H,
+        line,
+        animTime,
+        inside ? bloomAge : 15,
+        t,
+        x,
+        y,
+        phrases.energy,
+        charge,
+        reduced.matches,
+        !inside,
+      );
     boat(
       W * (0.5 + zoom * x * 0.42),
       line + H * 0.041,
@@ -780,7 +875,7 @@ function draw(now) {
     phrases.frame(g, W, H, t, dt, scene);
     syncEcho();
   }
-  if (charge > 0.04 && !reduced.matches) {
+  if (charge > 0.04 && !reduced.matches && scene !== 4) {
     g.save();
     g.globalCompositeOperation = "lighter";
     g.translate(W * (0.5 + x * 0.4), H * (0.46 + y * 0.4));

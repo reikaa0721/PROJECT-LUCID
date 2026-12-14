@@ -6,6 +6,9 @@ folder=Path(sys.argv[1])
 data=json.loads((folder/'events.json').read_text())
 video=folder/'screen.webm'
 sound=folder/'audio.webm'
+from clock_audio import conform
+conform(sound,folder/"clock.wav")
+sound=folder/"clock.wav"
 delay=[]
 # Use a 24px sample inside the aperture, before the particles obscure the rim.
 for n,blue in [(1,True),(2,False),(3,True)]:

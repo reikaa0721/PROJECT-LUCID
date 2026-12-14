@@ -4,7 +4,7 @@ with sync_playwright() as pw:
  p=b.new_page()
  p.add_script_tag(content=open('public/resonance.js').read().replace('export function','function'))
  p.wait_for_timeout(800)
- for i in [0,1,2,3]:
+ for i in [0,1,2,4]:
   print(i,p.evaluate("""async index=>{
     const hz=48000;
     let ctx=new OfflineAudioContext(2,hz*21,hz),master=ctx.createGain()
@@ -12,12 +12,12 @@ with sync_playwright() as pw:
     const R=resonance(ctx,master), at=performance.now();
     R.scene(index);
     const elapsed=performance.now()-at;
-    R.passage((index+3)%4,index);
+    R.passage((index+4)%5,index);if(index===4)R.drop();
     [0,3,5].forEach((k,j)=>R.strike(k,j*.26))
     // Simulate the drone and a fast repeated gesture over its 73Hz base
     for(let k of [1,1.004,1.5,2,3.003]){
       const o=ctx.createOscillator(),g=ctx.createGain()
-      g.gain.value=.09/k;o.frequency.value=k*[73.42,65.41,87.31,73.42][index];
+      g.gain.value=.09/k;o.frequency.value=k*[73.42,65.41,87.31,73.42,82.41][index];
       o.connect(g).connect(master);o.start();
     }
     for(let j=0;j<52;++j)ctx.suspend(.97+j*.115).then(()=>{R.strike((j>>3)%7,0,j/26-1);ctx.resume()})

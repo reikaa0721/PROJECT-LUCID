@@ -9,7 +9,7 @@ with sync_playwright() as pw:
             p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=d)
             p.goto(url)
             p.click('#enter')
-            for i in range(4):
+            for i in range(5):
                 if i:
                     p.keyboard.press('ArrowRight')
                 data=p.evaluate("""async () => {

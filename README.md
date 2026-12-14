@@ -1,12 +1,18 @@
 # PROJECT LUCID · 清醒梦境
 
-[进入四幕漫游](https://project-lucid-sand.vercel.app/#voyage) · [自由探索](https://project-lucid-sand.vercel.app/) · [74 秒浏览器实录](https://raw.githubusercontent.com/reikaa0721/PROJECT-LUCID/main/docs/voyage.mp4) · [第五轮对照与测试](docs/VOYAGE.md)
+[直达镜海生花](https://project-lucid-sand.vercel.app/#bloom) · [五幕漫游](https://project-lucid-sand.vercel.app/#voyage) · [自由探索](https://project-lucid-sand.vercel.app/) · [浏览器实录](https://raw.githubusercontent.com/reikaa0721/PROJECT-LUCID/main/docs/v7/voyage.mp4) · [两轮对照与实测](docs/BLOOM.md)
 
-[![鹤过赤月](docs/cranes.jpg)](https://project-lucid-sand.vercel.app/#voyage)
+[![最后一颗星，开成了花](docs/v7/open.jpg)](https://project-lucid-sand.vercel.app/#bloom)
 
-选择「漫游」，用约 54 秒从赤月行至鲸落星河。轻触画面或点「接手」随时接管。打开目录也会结束漫游。内置曲线只在漫游期间播放，手画的旋律会另外保留。
+**镜海生花**　点击「进入梦境」。先等一颗星落进水里，看莲花舒展，一只蝶从眼前掠过。轻点开一朵小莲，划动留下一道会发声的花径，松手让花瓣飞散。等水中浮起赤月，按住约 2.2 秒，回到第一幕。可随时用「留影」下载不含界面的 PNG。
 
-自由探索时，轻触赤月唤鹤，划动牵引冰晶，在浮生之树下放飞天灯。想穿越时先松开手，再按住不动约 2.2 秒。画过线后点「传梦」即可复制一封梦笺，换一台设备打开链接，点「聆听梦笺」，鲸会依次重放各幕最后一笔。梦笺只把坐标和相对时间放在网址 # 后，任何有链接的人都能重放。无账号或数据库，页面不会替你发送链接。
+**五幕漫游**　点击「开始漫游」，约 68 秒从赤月出发，穿过星环和浮岛，看鲸游过极光，抵达镜海。移动指针唤出控制栏。轻触画面或点「接手」即可自由探索。打开目录也会结束漫游。漫游曲线不会覆盖手绘。
+
+**传梦**　每一幕保留最后一笔。点击「传梦」复制链接，收信人打开后点「聆听梦笺」，鲸会依次重奏所有旋律。旧版四幕链接继续可用。第五幕也有笔迹时才使用新版链接。链接的井号后只保存坐标和相对时间，任何有链接的人都能读取轨迹。刷新普通页面会清除手绘。
+
+## 第五、六轮存档
+
+[第六轮实录](https://raw.githubusercontent.com/reikaa0721/PROJECT-LUCID/main/docs/v6/voyage.mp4) · [飞羽与潮汐](docs/v6/README.md) · [第五轮实录](https://raw.githubusercontent.com/reikaa0721/PROJECT-LUCID/main/docs/voyage.mp4) · [第五轮报告](docs/VOYAGE.md)
 
 ## 第四轮存档
 
@@ -32,12 +38,13 @@ Python 3 执行 `python -m http.server 3000 --directory public`，访问 http://
 
 - public/dream.js 管理镜头、动态取样、合成音频、粒子和手势。
 - public/whale.js 和 tide.js 绘制座头鲸、极光与水面倒影。memory.js 记录轨迹，score.js 合成第四幕的声音。
-- public/flight.js、orbit.js、lanterns.js 分别控制飞鹤、晶体与天灯。water.js 计算水面反光与涟漪，passage.js 管理穿越，resonance.js 合成前三幕音色，letter.js 负责梦笺编解码与漫游谱。
+- public/flight.js、orbit.js、lanterns.js 分别控制飞鹤、晶体与天灯。water.js 计算水面反光与涟漪，passage.js 管理穿越，resonance.js 合成前三幕和镜海音色，letter.js 负责梦笺编解码与漫游谱。
 - public/shoal.js 沿鱼头路径求解连续关节，依据法线绘制双鳍与尾迹。
-- 四张原创生成布景以 WebP 存储。实时动画由 Canvas 2D 绘制。Web Audio 合成音色。字体 Cormorant Garamond 来自 Google Fonts，许可见 public/OFL.txt。
+- public/bloom.js 编排落星和花径，lotus.js 与 wings.js 绘制莲花和蝶群。支持离屏画布时，swim-worker.js 和 petal-worker.js 分担鲸身和莲花的绘制。
+- 五张原创生成布景以 WebP 存储。实时动画由 Canvas 2D 绘制。Web Audio 合成音色。字体 Cormorant Garamond 来自 Google Fonts，许可见 public/OFL.txt。
 - tests 下为 Python Playwright 脚本。安装 playwright、Chromium 和 Playwright FFmpeg 后，按脚本配置提供 /usr/bin/chromium。check.py、passage.py、perf.py 和 capture.py 接受可选网址参数。录制脚本会向 /tmp 写入文件，建议在独立测试环境使用。
 
-- 运行 python tests/letters.py 可验证跨页面梦笺和触控，python tests/cadence.py 可测两种视口的动画回调间隔，python tests/voyage_capture.py 录制完整漫游和手绘收尾。详细步骤见 [第五轮报告](docs/VOYAGE.md)。
+- 运行 python tests/letters.py 可验证跨页面梦笺和触控，python tests/cadence.py 可测两种视口的动画回调间隔，python tests/voyage_capture.py 录制完整漫游和手绘收尾。详细步骤见 [第七轮报告](docs/BLOOM.md)。
 
 ## 版本存档
 

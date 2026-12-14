@@ -72,7 +72,8 @@ with sync_playwright() as pw:
     assert "镜海生花" in download.value.suggested_filename
     assert download.value.path().read_bytes().startswith(b"\x89PNG")
     q.goto(url+"#song2=AAAAAAA")
-    assert q.inner_text("#name")=="赤月之海"
+    q.wait_for_function("document.querySelector('#name').textContent==='赤月之海'")
+    assert "梦笺不完整" in q.inner_text("#notice")
     q.close()
     r=opened("#bloom",viewport=dict(width=320,height=568),has_touch=True,is_mobile=True)
     assert r.inner_text("#name")=="镜海生花"
